@@ -2,7 +2,14 @@
 -- Fonte: LEVANTAMENTO_TECNICO.md, secao 8 (Modelo de banco de dados).
 -- Gerada na Etapa E (Rodada 7) - etapa 2 do PLANO_DE_EXECUCAO.md.
 --
--- IMPORTANTE: esta migration NAO foi aplicada a nenhum projeto Supabase real.
+-- IMPORTANTE: esta migration NAO foi aplicada a nenhum projeto Supabase real
+-- ate a Etapa E ser expandida (ver RELATORIO_ETAPA_E.md) para incluir um
+-- projeto Supabase real ja criado pelo usuario.
+--
+-- Envolta em transacao (BEGIN/COMMIT): se qualquer instrucao falhar, nada
+-- fica aplicado (rollback automatico), evitando um schema parcial.
+
+BEGIN;
 -- Foi validada apenas em ambiente local, em memoria (pg-mem), por ausencia de
 -- Docker/Postgres local no ambiente de execucao - ver RELATORIO_ETAPA_E.md para
 -- o detalhamento desse impedimento e do que pg-mem conseguiu/nao conseguiu validar.
@@ -283,3 +290,5 @@ CREATE TABLE usuarios_empresas (
   papel text NOT NULL,
   PRIMARY KEY (usuario_id, empresa_id)
 );
+
+COMMIT;

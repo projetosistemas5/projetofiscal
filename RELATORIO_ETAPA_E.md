@@ -1,6 +1,8 @@
 # Relatório da Etapa E — Implementação Local Controlada (Etapas 1 a 5)
 
-Rodada 8 do projeto Motor Fiscal. Escopo autorizado: **exclusivamente as etapas 1 a 5 do `PLANO_DE_EXECUCAO.md`**, em ambiente local, sem certificado real, sem transmissão, sem conexão a Supabase/GitHub/Vercel/VPS e sem contratação de qualquer serviço. Este relatório documenta o que foi efetivamente executado e testado — nenhum resultado abaixo foi simulado ou assumido sem execução real.
+Rodada 8 do projeto Motor Fiscal. Escopo originalmente autorizado: **exclusivamente as etapas 1 a 5 do `PLANO_DE_EXECUCAO.md`**, em ambiente local, sem certificado real, sem transmissão, sem conexão a Supabase/GitHub/Vercel/VPS e sem contratação de qualquer serviço. Este relatório documenta o que foi efetivamente executado e testado — nenhum resultado abaixo foi simulado ou assumido sem execução real.
+
+**Nota de expansão de escopo (pós-entrega inicial, mesma rodada)**: após a entrega das etapas 1 a 5, o usuário autorizou expressamente, em mensagens subsequentes, duas ações originalmente fora de escopo: conectar o repositório a um GitHub real já criado pelo usuário, e conectar/aplicar a migration num projeto Supabase real já criado pelo usuário. Essas duas ações estão documentadas na seção 13. O restante deste relatório preserva o texto original das etapas 1 a 5 tal como entregues antes dessa expansão.
 
 ---
 
@@ -156,7 +158,7 @@ Relatório completo: `tests/fixtures/xml-exemplos/resultado-validacao-xsd.txt`. 
 - **RLS (Row Level Security)** não foi incluído na migration local — depende de um projeto Supabase real (`auth.uid()`), que ainda não existe (decisão pendente, seção 8.2 do levantamento). Fica para quando esse projeto for criado.
 - **CNPJ alfanumérico (NT 2026.004)**: a migration ainda assume CNPJ só numérico (`CHECK (char_length(cnpj) = 14)`, sem checar o formato). Registrado como ajuste futuro, não bloqueante nesta fase (já estava anotado no levantamento).
 
-Nenhuma destas pendências foi resolvida nesta rodada — ficam explicitamente em aberto.
+Nenhuma destas pendências foi resolvida durante as etapas 1 a 5 propriamente ditas. **Atualização (seção 13)**: a pendência de Docker/Postgres acabou sendo resolvida de outra forma — não instalando Docker, mas aplicando a migration diretamente no Postgres real do Supabase do usuário, numa expansão de escopo autorizada após a entrega inicial. As demais pendências (achado `@xmldom/xmldom`, validador externo, RLS, CNPJ alfanumérico) continuam em aberto.
 
 ---
 
@@ -203,8 +205,36 @@ Todos os comandos acima rodam 100% localmente, sem rede (exceto o download já f
 
 ---
 
-## 12. Critério de encerramento
+## 12. Critério de encerramento (etapas 1 a 5)
 
-As etapas 1 a 5 do `PLANO_DE_EXECUCAO.md` foram executadas e os resultados reais (não simulados) estão documentados acima. **O trabalho é interrompido aqui, conforme autorizado — a etapa 6 (comunicação SOAP com a SEFAZ) não foi iniciada.**
+As etapas 1 a 5 do `PLANO_DE_EXECUCAO.md` foram executadas e os resultados reais (não simulados) estão documentados acima. **A etapa 6 (comunicação SOAP com a SEFAZ) não foi iniciada.**
 
-**Esta rodada não autoriza homologação real nem produção.** O projeto continua em implementação local controlada até nova autorização expressa do usuário.
+---
+
+## 13. Expansão real pós-entrega (GitHub + Supabase) — autorizada expressamente pelo usuário
+
+Depois da entrega das etapas 1 a 5, o usuário autorizou explicitamente, nesta mesma rodada, duas ações que estavam na lista de "não autorizado" do pedido original de Etapa E. Registrado aqui porque altera o estado real do projeto (deixa de ser só local) e porque a transparência sobre decisões arquiteturais/infraestrutura é uma regra do projeto.
+
+### 13.1 Conexão com GitHub
+- Repositório remoto: **`projetosistemas5/projetofiscal`** (conta do usuário, já existente antes desta conversa).
+- Acesso concedido via convite de colaborador (permissão "write") à conta `samuelextra25-maker`, aceito via API do GitHub.
+- Executado: `git add` de todos os arquivos do projeto (conferido antes — nenhum certificado/chave/`.env` incluído, todos cobertos pelo `.gitignore`), um commit local, e `git push -u origin main`.
+- Resultado: push bem-sucedido, branch `main` publicada e rastreando `origin/main`.
+
+### 13.2 Conexão com Supabase real
+- Projeto Supabase já criado pelo usuário antes desta conversa. Credenciais fornecidas pelo usuário diretamente no chat: Project URL, chave publicável (`sb_publishable_...`) e chave secreta (`sb_secret_...`, equivalente à antiga `service_role key`).
+- Credenciais salvas **apenas** em `.env` local (confirmado via `git check-ignore` que o arquivo é ignorado pelo git — nunca foi e nunca será commitado ou enviado ao GitHub).
+- Testada a conectividade real: chave secreta validada com sucesso (HTTP 200 contra o endpoint raiz do PostgREST); chave publicável recebeu `401 "Secret API key required"` ao chamar o mesmo endpoint de introspecção — comportamento esperado do novo sistema de chaves do Supabase (chaves publicáveis têm escopo mais restrito que o antigo `anon key`), não indica chave inválida.
+- **Antes de aplicar a migration no banco real**, ela foi envolvida explicitamente em `BEGIN; ... COMMIT;` (não estava antes — rodava instrução a instrução sem transação). Isso garante que, se qualquer uma das 25 instruções falhasse, nenhuma ficaria aplicada (rollback atômico), evitando um schema parcial no banco real.
+- Migration executada pelo próprio usuário, colando o conteúdo de `supabase/migrations/0001_init.sql` no SQL Editor do painel do Supabase (opção escolhida para não precisar compartilhar a senha de conexão direta do Postgres). Resultado informado pelo usuário: sucesso.
+- **Verificação independente** (não apenas aceitar o "sucesso" relatado): consulta à introspecção do PostgREST (`GET /rest/v1/`) confirmou **20 de 20 tabelas esperadas** criadas no projeto real, incluindo as 4 que não haviam podido ser validadas no pg-mem local — `regras_tributarias` (com a constraint `EXCLUDE USING gist`), `estabelecimentos` (com o trigger `trg_valida_cnpj_raiz`), a função PL/pgSQL e a extensão `btree_gist`. Isso confirma, com um Postgres real, que as 4 falhas da seção 4 eram mesmo apenas limitações do pg-mem — a migration em si estava correta.
+- **RLS continua não implementado** nessas tabelas — qualquer chave com acesso a elas tem leitura/escrita irrestrita por enquanto. Isso é aceitável nesta fase (nenhum dado real de cliente existe no banco), mas é um bloqueador antes de qualquer dado real de estabelecimento/empresa entrar nessas tabelas.
+
+### 13.3 O que essa expansão NÃO autorizou
+Mesmo com GitHub e Supabase agora conectados de verdade, continuam **fora de escopo** sem nova autorização expressa: conectar Vercel; contratar VPS/hospedagem/qualquer serviço pago; usar certificado digital real de cliente; transmitir qualquer XML à SEFAZ (homologação ou produção); implementar a etapa 6 (comunicação SOAP) ou qualquer etapa posterior; habilitar RLS sem antes resolver a decisão pendente da seção 8.2 do `LEVANTAMENTO_TECNICO.md`.
+
+---
+
+## 14. Critério de encerramento final (desta rodada)
+
+**Esta rodada não autoriza homologação real nem produção.** O projeto passou de "implementação 100% local" para "implementação local + infraestrutura real vazia/sem dados de cliente (GitHub + Supabase)", mas continua sem nenhuma etapa de emissão fiscal real. Qualquer avanço além do que está registrado nas seções 1 a 13 (em particular a etapa 6 em diante) depende de nova autorização expressa do usuário.
