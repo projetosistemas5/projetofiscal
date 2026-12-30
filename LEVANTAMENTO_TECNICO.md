@@ -327,6 +327,20 @@ Distinção importante, conforme pedido: **empresa** (pessoa jurídica, CNPJ rai
 
 Além do backup da KEK, a continuidade do Motor Fiscal depende de: (1) backup do banco de dados (Supabase, gerenciado pelo próprio provedor — ver seção 11.5/11.9); (2) backup/snapshot da VPS (seção 11.5); (3) um runbook simples de recuperação (ainda não escrito) cobrindo: o que fazer se a VPS cair (restaurar snapshot + reconfigurar segredos), o que fazer se a KEK for perdida sem backup (cenário de pior caso: todos os certificados precisam ser re-cadastrados pelos clientes), e um teste periódico de restauração (um backup nunca restaurado em teste não é um backup confiável — já registrado na seção 11.8). **O runbook em si ainda não foi escrito** — fica registrado como pendência antes de operar com clientes reais, não antes do desenvolvimento local.
 
+### 8.1.3. Exclusão de usuário da interface administrativa — procedimento manual (achado da Rodada 10, `RELATORIO_AUDITORIA_PRIVILEGIOS.md` seção 3.3)
+
+**Problema identificado**: `public.usuarios.id` não tem `REFERENCES auth.users(id)` — é só uma convenção respeitada pelo trigger que sincroniza a criação de usuário (migration 0002), não uma constraint de integridade referencial. Confirmado por teste real: excluir um usuário pelo Supabase Auth (painel ou Admin API) **não remove automaticamente** a linha correspondente em `public.usuarios`, que fica órfã indefinidamente.
+
+**Decisão do usuário (Rodada 10)**: não criar um trigger automático de exclusão (`AFTER DELETE ON auth.users`). Motivo: `usuarios_empresas.usuario_id` referencia `usuarios(id)` com FK sem `ON DELETE CASCADE` — se um usuário excluído ainda tivesse vínculo ativo com alguma empresa, um trigger automático de exclusão falharia por violação de FK **dentro da mesma transação** da exclusão em `auth.users`, fazendo a própria exclusão do usuário no Supabase Auth falhar de forma inesperada. Risco considerado maior que o benefício, para o estágio atual (nenhum usuário real cadastrado, Etapa 6 não iniciada).
+
+**Procedimento manual a seguir sempre que um usuário for excluído** (até que exista uma tela/rotina administrativa dedicada que automatize isso com as validações corretas):
+1. Verificar antes se o usuário tem vínculo em `usuarios_empresas` (`SELECT * FROM usuarios_empresas WHERE usuario_id = '<id>'`). Se tiver, decidir primeiro se o vínculo deve ser removido (revogar acesso à empresa) antes de excluir o usuário.
+2. Excluir o usuário no Supabase Auth (painel ou Admin API).
+3. Excluir manualmente a linha correspondente em `public.usuarios` (`DELETE FROM public.usuarios WHERE id = '<id>'`), já que o passo 2 não faz isso sozinho.
+4. Confirmar que a linha não existe mais antes de considerar a exclusão concluída.
+
+**Pendência registrada para quando a Etapa 6 avançar**: quando existir uma tela/rotina real de administração de usuários, esse procedimento deve virar parte do fluxo da aplicação (validar vínculos, excluir em `usuarios_empresas` se aplicável, excluir em `auth.users`, excluir em `public.usuarios`, tudo numa única operação orquestrada pelo backend) — não deve continuar sendo manual em produção.
+
 ---
 
 ## 9. Pendências — organizadas por fase
