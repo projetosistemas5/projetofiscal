@@ -1,5 +1,6 @@
+OK      | (instrucao sem titulo identificavel)
 FALHA   | (instrucao sem titulo identificavel)
-          -> Extension does not exist: btree_gist |  | 💥 This is a nasty error, which was unexpected by pg-mem. Also known "a bug" 😁 Please file an issue ! |  | *️⃣ Failed SQL statement: -- Migration inicial do Motor Fiscal. | -- Fonte: LEVANTAMENTO_TECNICO.md, secao 8 (Modelo de banco de dados). | -- Gerada na Etapa E (Rodada 7) - etapa 2 do PLANO_DE_EXECUCAO.md. | -- | -- IMPORTANTE: esta migration NAO foi aplicada a nenhum projeto Supabase real. | -- Foi validada apenas em ambiente local, em memoria (pg-mem), por ausencia de | -- Docker/Postgres local no ambiente de execucao - ver RELATORIO_ETAPA_E.md para | -- o detalhamento desse impedimento e do que pg-mem conseguiu/nao conseguiu validar. | -- | -- RLS (Row Level Security) e policies dependem de auth.uid() do Supabase Auth - | -- nao existem fora de um projeto Supabase real, e por isso NAO estao incluidas | -- nesta migration local. Ficam registradas como pendencia da Etapa 6 em diante | -- (quando um projeto Supabase real existir - decisao pendente, secao 8.2 do | -- LEVANTAMENTO_TECNICO.md). |  | -- Extensao necessaria para a EXCLUDE USING gist de regras_tributarias (achado F11 da auditoria). | CREATE EXTENSION IF NOT EXISTS btree_gist;; |  | 👉 You can file an issue at https://github.com/oguimbal/pg-mem along with a way to reproduce this error (if you can), and  the stacktrace: |  |
+          -> Extension does not exist: btree_gist |  | 💥 This is a nasty error, which was unexpected by pg-mem. Also known "a bug" 😁 Please file an issue ! |  | *️⃣ Failed SQL statement: -- Foi validada apenas em ambiente local, em memoria (pg-mem), por ausencia de | -- Docker/Postgres local no ambiente de execucao - ver RELATORIO_ETAPA_E.md para | -- o detalhamento desse impedimento e do que pg-mem conseguiu/nao conseguiu validar. | -- | -- RLS (Row Level Security) e policies dependem de auth.uid() do Supabase Auth - | -- nao existem fora de um projeto Supabase real, e por isso NAO estao incluidas | -- nesta migration local. Ficam registradas como pendencia da Etapa 6 em diante | -- (quando um projeto Supabase real existir - decisao pendente, secao 8.2 do | -- LEVANTAMENTO_TECNICO.md). |  | -- Extensao necessaria para a EXCLUDE USING gist de regras_tributarias (achado F11 da auditoria). | CREATE EXTENSION IF NOT EXISTS btree_gist;; |  | 👉 You can file an issue at https://github.com/oguimbal/pg-mem along with a way to reproduce this error (if you can), and  the stacktrace: |  |
 OK      | (instrucao sem titulo identificavel)
 OK      | CREATE TABLE estabelecimentos (
 FALHA   | CREATE OR REPLACE FUNCTION trg_valida_cnpj_raiz() RETURNS trigger AS $$
@@ -27,5 +28,6 @@ OK      | (instrucao sem titulo identificavel)
 OK      | CREATE INDEX idx_fila_status_pendente ON fila_processamento (status) WHERE status = 'pende
 OK      | (instrucao sem titulo identificavel)
 OK      | CREATE TABLE usuarios_empresas (
+OK      | COMMIT
 
-[Etapa 2] Resumo: 21 OK, 4 FALHA, 0 TRAVOU (timeout), de 25 instrucoes no total.
+[Etapa 2] Resumo: 23 OK, 4 FALHA, 0 TRAVOU (timeout), de 27 instrucoes no total.
