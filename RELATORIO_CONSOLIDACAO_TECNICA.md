@@ -268,3 +268,58 @@ Nenhum valor novo além do já registrado em `LEVANTAMENTO_TECNICO.md` seção 1
 - **Nenhuma migration nova, nenhuma policy, nenhuma dependência instalada, nenhuma conexão nova.**
 
 **Esta rodada é de auditoria, análise e documentação. Não representa autorização para avançar para a Etapa 6 ou realizar alterações estruturais.**
+
+---
+
+## 12. Adendo (Rodada 9) — Implementação autorizada e aplicada no Supabase real
+
+Depois da entrega deste relatório, o usuário autorizou explicitamente implementar e aplicar no Supabase real quatro itens que aqui estavam só propostos: a decisão da KEK, a correção de `sistemas_comerciais`, o trigger `auth.users→usuarios` e a matriz de RLS completa.
+
+### 12.1 Decisão da KEK — aprovada, procedimento registrado
+
+Decisão nº 5 aprovada: cópia cifrada offline. Como nenhuma KEK real existe ainda (nenhum certificado real foi armazenado), não havia nada a cifrar/guardar fisicamente — o procedimento (5 passos) foi registrado em `LEVANTAMENTO_TECNICO.md` seção 8.1.1 e `PLANO_DE_EXECUCAO.md` seção 4.5, para ser seguido a partir do momento em que a primeira KEK real for gerada.
+
+### 12.2 Migrations aplicadas no Supabase real
+
+- **`0002_corrige_sistemas_comerciais_e_trigger_auth.sql`**: adiciona `sistemas_comerciais.empresa_id` (NOT NULL, tabela vazia, sem backfill necessário) e cria o trigger `on_auth_user_created` (SECURITY DEFINER) que popula `public.usuarios` a partir de `auth.users`.
+- **`0003_habilita_rls.sql`**: habilita RLS nas 20 tabelas e cria as policies da matriz da seção 2.2, com 4 funções auxiliares (`minhas_empresas`, `minhas_empresas_admin`, `meus_estabelecimentos`, `meus_documentos`).
+- **`0004_grants_de_base.sql`**: **achado real descoberto durante a verificação**, não previsto nesta proposta original — ver 12.3.
+
+Aplicadas pelo usuário via SQL Editor, na ordem acima.
+
+### 12.3 Achado real durante a verificação: GRANTs de base nunca existiram
+
+Ao testar de fato (não apenas confiar no "sucesso" relatado da migration), uma consulta real via REST a `empresas`/`estabelecimentos` com `service_role` retornou **`permission denied for table empresas` (código Postgres 42501)** — um erro de `GRANT`, não de RLS. Investigação confirmou: **nenhuma migration desde a 0001 jamais deu `GRANT` explícito a nenhum papel** em nenhuma tabela. RLS e `GRANT` são camadas independentes — `service_role` tem o atributo `BYPASSRLS` no Supabase, mas isso só dispensa a filtragem de linhas da RLS, não o `GRANT` de privilégio básico para tocar a tabela. Esse problema **provavelmente existia desde a Etapa 2**, só não havia sido notado porque todas as verificações anteriores usavam apenas a introspecção OpenAPI do PostgREST (que não exige `GRANT` de linha), nunca uma consulta real de dados. Corrigido com a migration `0004`, que também usa `ALTER DEFAULT PRIVILEGES` para que tabelas futuras já nasçam com os grants corretos.
+
+### 12.4 Verificação real de isolamento entre empresas (não apenas assumida)
+
+Criados, via `service_role`, dois registros **fictícios** de teste — "EMPRESA TESTE RLS A" e "EMPRESA TESTE RLS B" — e dois usuários fictícios via Admin Auth API (`teste-rls-a@motor-fiscal-teste.invalid`, `teste-rls-b@motor-fiscal-teste.invalid`), cada um vinculado a uma das empresas via `usuarios_empresas`. Login real de cada um via `/auth/v1/token`, obtendo um JWT de verdade. Testes executados com esses JWTs (resultados reais, não hipotéticos):
+
+| Teste | Resultado esperado | Resultado real |
+|---|---|---|
+| Trigger `auth.users→usuarios` dispara ao criar os 2 usuários | Linha criada automaticamente em `usuarios` | ✅ Confirmado |
+| Usuário A lista `empresas` | Só vê a empresa A | ✅ Confirmado (array com 1 item, a própria) |
+| Usuário A busca a empresa B diretamente pelo ID | Lista vazia (não erro) | ✅ Confirmado |
+| Usuário B lista `empresas` | Só vê a empresa B | ✅ Confirmado |
+| Usuário A lê `certificados` (tabela sem nenhuma policy) | Lista vazia, HTTP 200 | ✅ Confirmado |
+| Usuário A tenta `INSERT` em `empresas` (sem policy de insert) | Bloqueado | ✅ Confirmado — HTTP 403, "new row violates row-level security policy" |
+| Usuário A insere `produto_fiscal` na própria empresa | Permitido | ✅ Confirmado — HTTP 201 |
+| Usuário A tenta inserir `produto_fiscal` na empresa B | Bloqueado | ✅ Confirmado — HTTP 403 |
+| `anon` (sem login) lista `empresas` | Bloqueado | ✅ Confirmado — HTTP 401, "permission denied" |
+
+**Todos os 9 testes passaram exatamente como desenhado.** Nenhum resultado foi assumido — cada linha da tabela acima corresponde a uma chamada HTTP real, feita nesta sessão.
+
+### 12.5 Limpeza
+
+Todos os dados fictícios de teste (2 empresas, 1 produto, 2 vínculos `usuarios_empresas`, 2 linhas em `usuarios`, 2 usuários de `auth.users`) foram **excluídos ao final** — confirmado por nova consulta que o projeto Supabase real voltou ao estado vazio (sem dado de teste, sem dado de cliente real).
+
+### 12.6 O que isso muda nas pendências anteriores
+
+- Decisão nº 5 (KEK): de "pendente" para "aprovada" (seção 5 original).
+- Achado "sistemas_comerciais sem empresa_id" (seção 2.3, item 1): corrigido.
+- Achado "sem trigger auth.users→usuarios" (seção 2.3, item 2): corrigido e testado.
+- RLS (proposta da seção 2.2): aplicada e verificada com teste real de isolamento — deixa de ser só proposta.
+- **Novo achado, não previsto**: ausência de `GRANT` de base desde a Etapa 2 (seção 12.3) — corrigido.
+- Itens que continuam pendentes, sem mudança: as outras 5 decisões arquiteturais; o runbook mais amplo de continuidade (8.1.2); validação externa da assinatura (`xmlsec1`); todas as pendências fiscais não técnicas (CNAE, SIARE, CSC).
+
+**Etapa 6 continua não iniciada.** Esta implementação foi de segurança/infraestrutura do Supabase, não de comunicação com a SEFAZ.

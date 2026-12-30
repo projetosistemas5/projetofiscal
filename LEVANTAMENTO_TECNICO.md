@@ -313,6 +313,16 @@ Distinção importante, conforme pedido: **empresa** (pessoa jurídica, CNPJ rai
 
 **Recomendação técnica, não decisão**: para o volume atual (fase de testes/piloto), a opção mais proporcional é a **cópia cifrada offline**, com rotina documentada de atualização a cada rotação de KEK — evoluindo para um secret manager dedicado se/quando o número de clientes crescer. **Esta recomendação está pendente da sua aprovação** antes de armazenar qualquer certificado real.
 
+**✅ Decisão aprovada pelo usuário (Rodada 9) — procedimento registrado, ainda não executável na prática**: adotada a cópia cifrada offline. Como **nenhuma KEK real existe ainda** (nenhum certificado de cliente foi armazenado até o momento), não há nada para gerar/cifrar/guardar hoje — este é o procedimento a seguir **no momento em que a primeira KEK real for gerada**, não uma ação já realizada:
+
+1. Gerar a KEK com um gerador criptograficamente seguro (ex.: `openssl rand -base64 32`), fora de qualquer repositório de código.
+2. Armazenar a KEK em uso como variável de ambiente/secret do backend fiscal (VPS), nunca no Supabase, nunca no GitHub — já era regra fixada (seção 8.1).
+3. Fazer uma cópia da KEK cifrada com uma senha/chave **diferente** da própria KEK (ex.: `gpg --symmetric` ou um cofre de senhas com cifragem própria), guardada **fora da VPS** — ex.: um cofre de senhas da equipe, ou um repositório privado separado do código (nunca no mesmo repositório do Motor Fiscal).
+4. Repetir o passo 3 a cada rotação de KEK — uma cópia desatualizada de uma KEK já rotacionada não serve para decifrar certificados cifrados com a KEK nova.
+5. Testar a restauração da cópia **pelo menos uma vez**, antes de depender dela de verdade (um backup nunca restaurado em teste não é um backup confiável — mesmo princípio já registrado na seção 11.8 para a VPS).
+
+**Pendência que continua em aberto, não resolvida por esta aprovação**: o runbook completo de continuidade operacional (seção 8.1.2) é mais amplo que só o backup da KEK (cobre também backup do banco e da VPS) — continua não escrito.
+
 ### 8.1.2. Estratégia de recuperação e continuidade operacional (achado complementar da auditoria técnica)
 
 Além do backup da KEK, a continuidade do Motor Fiscal depende de: (1) backup do banco de dados (Supabase, gerenciado pelo próprio provedor — ver seção 11.5/11.9); (2) backup/snapshot da VPS (seção 11.5); (3) um runbook simples de recuperação (ainda não escrito) cobrindo: o que fazer se a VPS cair (restaurar snapshot + reconfigurar segredos), o que fazer se a KEK for perdida sem backup (cenário de pior caso: todos os certificados precisam ser re-cadastrados pelos clientes), e um teste periódico de restauração (um backup nunca restaurado em teste não é um backup confiável — já registrado na seção 11.8). **O runbook em si ainda não foi escrito** — fica registrado como pendência antes de operar com clientes reais, não antes do desenvolvimento local.
@@ -339,7 +349,7 @@ Nenhuma das seis decisões abaixo foi tomada. Para cada uma, a recomendação t�
 | 2 | Provedor de VPS a contratar | Nenhuma recomendação de provedor único — Vultr é o único com região São Paulo; ver comparação completa | 11.1 |
 | 3 | Contratar add-on de proteção DDoS (Vultr: ~US$10/mês) | Avaliar aceitar o risco residual na fase piloto de baixo tráfego, revisar antes de produção com mais clientes | 11.4 |
 | 4 | `node-forge` vs. `crypto.parsePKCS12()` nativo | Manter `node-forge@^1.7.0` por ora (nativo exige bump do Node e testes com certificado real ainda não feitos) | 12.3 |
-| 5 | Estratégia definitiva de backup da KEK | Cópia cifrada offline para a fase atual, evoluindo para secret manager dedicado se o número de clientes crescer | 8.1.1 |
+| 5 | Estratégia definitiva de backup da KEK | **✅ Aprovada (Rodada 9)**: cópia cifrada offline para a fase atual, evoluindo para secret manager dedicado se o número de clientes crescer — ver procedimento em 8.1.1 | 8.1.1 |
 | 6 | Biblioteca definitiva de geração de PDF (`PDFKit` vs. alternativa) | Manter `PDFKit`, mitigando a CVE aberta (nunca embutir fontes não controladas pelo projeto) — reavaliar se uma correção oficial não sair antes da implementação | 12.4 |
 
 ### Obrigatórias antes da homologação real com a SEFAZ-MG (Etapa G)

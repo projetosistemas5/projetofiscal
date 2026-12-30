@@ -94,7 +94,7 @@ As seis decisões da seção 9 do levantamento, revisadas para o estágio atual 
 - **Recomendação**: cópia cifrada offline (fora da VPS), com rotina documentada de atualização a cada rotação de KEK, para o volume atual (1 cliente piloto).
 - **Risco de não ter backup**: perda da VPS sem backup da KEK torna **todos** os certificados e CSC de todos os clientes permanentemente indecifráveis — perda de disponibilidade irreversível, não um vazamento.
 - **Evolução futura**: migrar para secret manager dedicado se o número de clientes crescer.
-- **Decisão**: pendente — **deve ser resolvida antes de armazenar qualquer certificado real**, não apenas antes de produção.
+- **Decisão**: **✅ Aprovada (Rodada 9)** — procedimento (5 passos) registrado em `LEVANTAMENTO_TECNICO.md` seção 8.1.1. Ainda não executável fisicamente (nenhuma KEK real existe, nenhum certificado real foi armazenado) — passa a valer a partir do momento em que a primeira KEK real for gerada. O runbook mais amplo de continuidade operacional (8.1.2) continua pendente.
 
 ### 4.6. Biblioteca definitiva de geração de PDF (`PDFKit` vs. alternativa)
 
