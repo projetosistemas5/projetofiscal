@@ -43,19 +43,19 @@ export const NAVEGACAO: SecaoNavegacao[] = [
   {
     titulo: "Cadastros",
     itens: [
-      { label: "Empresas", href: "/empresas", icon: Building2, implementado: false },
-      { label: "Estabelecimentos", href: "/estabelecimentos", icon: Store, implementado: false },
-      { label: "Sistemas integrados", href: "/sistemas-integrados", icon: Plug, implementado: false },
+      { label: "Empresas", href: "/empresas", icon: Building2, implementado: true },
+      { label: "Estabelecimentos", href: "/estabelecimentos", icon: Store, implementado: true },
+      { label: "Sistemas integrados", href: "/sistemas-integrados", icon: Plug, implementado: true },
       { label: "Usuários", href: "/usuarios", icon: Users, implementado: false },
     ],
   },
   {
     titulo: "Operação fiscal",
     itens: [
-      { label: "Documentos fiscais", href: "/documentos", icon: FileText, implementado: false },
-      { label: "Emissões", href: "/emissoes", icon: FileCheck2, implementado: false },
-      { label: "Cancelamentos", href: "/cancelamentos", icon: FileX2, implementado: false },
-      { label: "Rejeições e erros", href: "/rejeicoes", icon: AlertTriangle, implementado: false },
+      { label: "Documentos fiscais", href: "/documentos", icon: FileText, implementado: true },
+      { label: "Emissões", href: "/emissoes", icon: FileCheck2, implementado: true },
+      { label: "Cancelamentos", href: "/cancelamentos", icon: FileX2, implementado: true },
+      { label: "Rejeições e erros", href: "/rejeicoes", icon: AlertTriangle, implementado: true },
     ],
   },
   {
