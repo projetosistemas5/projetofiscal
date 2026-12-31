@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Identidade visual propria do Motor Fiscal (Etapa 1 do painel administrativo).
+ * "brand" (verde) e "graphite" (grafite da sidebar) sao tokens proprios -
+ * o restante da paleta (neutral, red, amber, emerald) vem do padrao do
+ * Tailwind v4, usado diretamente onde fizer sentido (ex.: estados de erro).
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+
+  --color-graphite-950: #0c1016;
+  --color-graphite-900: #121820;
+  --color-graphite-800: #1b232d;
+  --color-graphite-700: #262f3b;
+  --color-graphite-600: #38414d;
+  --color-graphite-500: #4f5a68;
+  --color-graphite-400: #6e7a89;
+  --color-graphite-300: #98a3b0;
+  --color-graphite-200: #c7cfd7;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-neutral-50);
+  color: var(--color-neutral-900);
+}
+
+/* Scrollbar discreta na sidebar escura */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-graphite-600);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background-color: transparent;
+}
