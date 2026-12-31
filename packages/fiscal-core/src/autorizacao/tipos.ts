@@ -25,7 +25,23 @@ export type CenarioSimulado =
 export type ResultadoAutorizacao =
   | { tipo: "autorizado"; protocolo: string; dhRecbto: string }
   | { tipo: "rejeitado"; codigo: string; motivo: string }
-  | { tipo: "erro_comunicacao"; motivo: string; temporario: boolean };
+  | {
+      tipo: "erro_comunicacao";
+      motivo: string;
+      temporario: boolean;
+      /**
+       * true: a falha ocorreu depois de uma transmissao potencialmente
+       * realizada (ex.: timeout aguardando resposta, ou uma resposta foi
+       * recebida mas nao pode ser interpretada com seguranca) - o desfecho
+       * real e desconhecido, pode ou nao ter sido autorizado.
+       * false: a falha e comprovadamente anterior a qualquer transmissao
+       * (ex.: o autorizador nunca foi alcancado) - seguro assumir que nada
+       * foi enviado.
+       * Usado para decidir entre manter 'erro_comunicacao' ou avancar para
+       * 'situacao_desconhecida' ao esgotar tentativas (Etapa 5.6, achado M2).
+       */
+      transmissaoPotencialmenteRealizada: boolean;
+    };
 
 export interface ConsultaSituacaoInput {
   chaveAcesso: string;

@@ -5,6 +5,16 @@ automatizados, conforme a ordem de execução definida na autorização desta et
 (`docs/ETAPA_5_5_SIMULACAO_FISCAL.md`, que registra o objetivo e as decisões
 arquiteturais aprovadas **antes** desta implementação).
 
+> **Atualização (Etapa 5.6)**: uma auditoria técnica independente
+> (`RELATORIO_AUDITORIA_ETAPA_5_5.md`) revisou esta entrega e algumas correções
+> foram aplicadas depois — em especial, a tabela de status de
+> `documentos_fiscais` ganhou o valor `'situacao_desconhecida'`, o
+> reprocessamento da fila passou a persistir o cenário simulado entre
+> retentativas, e o servidor passou a escutar explicitamente em `127.0.0.1`.
+> Este relatório permanece como registro histórico do que foi entregue na
+> Etapa 5.5; ver `RELATORIO_ETAPA_5_6.md` para o comportamento atualmente
+> implementado.
+
 ## 1. Escopo e limites respeitados
 
 Nenhuma linha de código desta etapa se comunica com a SEFAZ, usa certificado

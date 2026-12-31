@@ -141,3 +141,31 @@ explicitamente identificado como fictício (`9999`), nunca apresentado como ofic
 
 Ver `RELATORIO_ETAPA_5_5.md` para a lista final (criados vs. planejados), os
 endpoints disponíveis, os testes executados e os resultados.
+
+## 5. Nota de atualização — Etapa 5.6 (correções pós-auditoria)
+
+Uma auditoria técnica independente (`RELATORIO_AUDITORIA_ETAPA_5_5.md`) revisou
+esta implementação e identificou ajustes, aplicados na Etapa 5.6
+(`RELATORIO_ETAPA_5_6.md` tem o detalhamento completo). Resumo do que mudou
+em relação ao que este documento descreve acima:
+
+- `documentos_fiscais.solicitacao_id` agora tem `UNIQUE` — reforço estrutural
+  de uma garantia que antes dependia só da lógica de aplicação.
+- Novo status `'situacao_desconhecida'` em `documentos_fiscais.status` — usado
+  quando uma falha de comunicação ocorre depois de uma transmissão
+  potencialmente realizada (ex.: timeout aguardando resposta), cujo desfecho
+  real é desconhecido. Nunca usado para uma falha comprovadamente anterior à
+  transmissão, e nunca confundido com `'rejeitado'` (que exige uma rejeição
+  fiscal confirmada pelo provider).
+- O cenário simulado (`cenario_simulado`) agora persiste entre retentativas da
+  fila — antes, uma retentativa sempre assumia sucesso por padrão, o que
+  tornava o caminho de esgotamento de tentativas inalcançável em teste.
+- O servidor HTTP agora escuta explicitamente em `127.0.0.1` (`index.ts`),
+  nunca em todas as interfaces de rede por omissão.
+- **Nova limitação do `pg-mem` confirmada nesta rodada**: a função `repeat()`
+  não é implementada (erro "function repeat(text,integer) does not exist") —
+  some-se às já registradas na seção 3.1 (`gen_random_uuid`, `FOR UPDATE`,
+  `SKIP LOCKED`).
+
+A seção 3.1 acima (limitações do `pg-mem`) e a seção 3.4 (isolamento) continuam
+válidas sem alteração — nenhuma delas foi afetada pela Etapa 5.6.

@@ -17,10 +17,26 @@ async function subirServidorDeTeste() {
   const seed = await seedEmissorFicticio(pool);
   const provider = new MockFiscalAuthorizationProvider();
   const servidor = criarServidor({ db: pool, provider });
-  await new Promise<void>((resolve) => servidor.listen(0, resolve));
+  // Mesmo bind explicito usado em producao (index.ts, Etapa 5.6, achado A2) -
+  // nunca todas as interfaces por omissao.
+  await new Promise<void>((resolve) => servidor.listen(0, "127.0.0.1", resolve));
   const porta = (servidor.address() as AddressInfo).port;
   return { servidor, baseUrl: `http://127.0.0.1:${porta}`, seed };
 }
+
+test("A2 - servidor escuta explicitamente em 127.0.0.1, nao em todas as interfaces", async () => {
+  const { pool } = criarBancoSimulado();
+  await seedEmissorFicticio(pool);
+  const provider = new MockFiscalAuthorizationProvider();
+  const servidor = criarServidor({ db: pool, provider });
+  try {
+    await new Promise<void>((resolve) => servidor.listen(0, "127.0.0.1", resolve));
+    const endereco = servidor.address() as AddressInfo;
+    assert.equal(endereco.address, "127.0.0.1", "bind deve ser explicitamente local, nunca 0.0.0.0");
+  } finally {
+    servidor.close();
+  }
+});
 
 test("HTTP - GET /saude responde ok com ambiente simulacao", async () => {
   const { servidor, baseUrl } = await subirServidorDeTeste();

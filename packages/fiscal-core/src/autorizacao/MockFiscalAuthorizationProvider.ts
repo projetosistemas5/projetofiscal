@@ -54,6 +54,9 @@ export class MockFiscalAuthorizationProvider implements FiscalAuthorizationProvi
           tipo: "erro_comunicacao",
           motivo: "Tempo limite excedido ao aguardar resposta do autorizador simulado (cenario de teste).",
           temporario: true,
+          // A requisicao foi enviada; so a resposta nao chegou a tempo - o
+          // autorizador pode ter processado mesmo assim. Desfecho desconhecido.
+          transmissaoPotencialmenteRealizada: true,
         };
       }
       case "indisponivel": {
@@ -61,6 +64,8 @@ export class MockFiscalAuthorizationProvider implements FiscalAuthorizationProvi
           tipo: "erro_comunicacao",
           motivo: "Autorizador simulado indisponivel (cenario de teste).",
           temporario: true,
+          // O autorizador nunca foi alcancado - nada foi transmitido.
+          transmissaoPotencialmenteRealizada: false,
         };
       }
       case "resposta_invalida": {
@@ -68,6 +73,10 @@ export class MockFiscalAuthorizationProvider implements FiscalAuthorizationProvi
           tipo: "erro_comunicacao",
           motivo: "Resposta simulada invalida/incompleta recebida do autorizador (cenario de teste).",
           temporario: false,
+          // Uma resposta FOI recebida (ainda que invalida/incompleta) - a
+          // transmissao com certeza chegou ao autorizador; so nao sabemos
+          // interpretar com seguranca o que ele decidiu.
+          transmissaoPotencialmenteRealizada: true,
         };
       }
       case "rejeicao_781": {

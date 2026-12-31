@@ -23,6 +23,7 @@ import {
   type FiscalAuthorizationProvider,
 } from "@motor-fiscal/fiscal-core";
 import { obterProximoNumeroAtomico } from "./numeracao.js";
+import { statusFinalParaErroComunicacao } from "./statusErroComunicacao.js";
 import {
   SolicitacaoEmissaoSchema,
   ConflitoIdempotenciaError,
@@ -257,10 +258,18 @@ async function aplicarResultadoAutorizacao(
     };
   }
 
-  // erro_comunicacao
+  // erro_comunicacao: enquanto ainda houver retentativa possivel
+  // (temporario=true), o status fica interino em 'erro_comunicacao' - a
+  // decisao entre permanecer assim ou avancar para 'situacao_desconhecida'
+  // so e tomada quando o erro ja e final (sem mais retentativas previstas
+  // aqui, ou ao esgotar a fila em fila.ts). Ver statusErroComunicacao.ts.
+  const statusFinal = resultado.temporario
+    ? "erro_comunicacao"
+    : statusFinalParaErroComunicacao(resultado.transmissaoPotencialmenteRealizada);
+
   await db.query(
-    `UPDATE documentos_fiscais SET status = 'erro_comunicacao', motivo_rejeicao = $1, atualizado_em = now() WHERE id = $2`,
-    [resultado.motivo, documentoId],
+    `UPDATE documentos_fiscais SET status = $1, motivo_rejeicao = $2, atualizado_em = now() WHERE id = $3`,
+    [statusFinal, resultado.motivo, documentoId],
   );
   await db.query(
     `INSERT INTO protocolos_transmissao (documento_id, tentativa, resposta_bruta, codigo, sucesso)
@@ -277,7 +286,7 @@ async function aplicarResultadoAutorizacao(
     solicitacaoId,
     documentoId,
     chaveAcesso,
-    status: "erro_comunicacao",
+    status: statusFinal,
     motivoErroComunicacao: resultado.motivo,
     reutilizadoPorIdempotencia: false,
   };

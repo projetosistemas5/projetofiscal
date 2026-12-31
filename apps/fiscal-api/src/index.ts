@@ -20,8 +20,11 @@ seedEmissorFicticio(db)
     console.log("[fiscal-api] Ambiente: SIMULACAO (nenhuma comunicacao com a SEFAZ nesta etapa)");
     console.log("[fiscal-api] Emissor ficticio semeado:", seed);
     const servidor = criarServidor({ db, provider });
-    servidor.listen(porta, () => {
-      console.log(`[fiscal-api] Servidor de simulacao ouvindo em http://localhost:${porta}`);
+    // So localhost (Etapa 5.6, achado A2 da auditoria) - nunca todas as
+    // interfaces de rede por omissao. Reavaliar somente junto com uma
+    // camada de autenticacao real (achado A1, ainda nao implementada).
+    servidor.listen(porta, "127.0.0.1", () => {
+      console.log(`[fiscal-api] Servidor de simulacao ouvindo em http://127.0.0.1:${porta}`);
     });
   })
   .catch((erro) => {

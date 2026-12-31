@@ -2,6 +2,11 @@
  * Reprocessamento de falhas temporarias (outbox simples), cenario C/11 da
  * Etapa 5.5. Politica: ate 3 tentativas; esgotadas, falha_terminal.
  *
+ * Etapa 5.6: o cenario simulado persiste entre retentativas (lido de
+ * documentos_fiscais.cenario_simulado), e o status final ao esgotar as
+ * tentativas nunca transforma falha de comunicacao em rejeicao fiscal - ver
+ * statusErroComunicacao.ts.
+ *
  * IMPORTANTE: usa so "FOR UPDATE" (sem "SKIP LOCKED") porque pg-mem nao
  * implementa a clausula SKIP LOCKED (erro "AST nao totalmente lido" -
  * confirmado nesta rodada, ver docs/ETAPA_5_5_SIMULACAO_FISCAL.md secao 3.1).
@@ -12,7 +17,8 @@
  * processo por vez chama esta funcao nos testes.
  */
 import type { PgLike, PgClientLike } from "@motor-fiscal/database";
-import type { FiscalAuthorizationProvider } from "@motor-fiscal/fiscal-core";
+import type { FiscalAuthorizationProvider, CenarioSimulado } from "@motor-fiscal/fiscal-core";
+import { statusFinalParaErroComunicacao } from "./statusErroComunicacao.js";
 
 const MAX_TENTATIVAS = 3;
 
@@ -62,8 +68,8 @@ export async function processarUmItemDaFila(
 
   if (!item) return "vazio";
 
-  const docAtual = await db.query<{ xml_assinado: string; status: string }>(
-    `SELECT xml_assinado, status FROM documentos_fiscais WHERE id = $1`,
+  const docAtual = await db.query<{ xml_assinado: string; status: string; cenario_simulado: string | null }>(
+    `SELECT xml_assinado, status, cenario_simulado FROM documentos_fiscais WHERE id = $1`,
     [item.payload.documentoId],
   );
   const doc = docAtual.rows[0];
@@ -74,10 +80,17 @@ export async function processarUmItemDaFila(
     return "concluido";
   }
 
+  // O cenario simulado persiste entre retentativas (Etapa 5.6, achado M2(i))
+  // - reaproveita a coluna ja existente em documentos_fiscais, sem precisar
+  // de uma coluna nova. Isso faz uma falha que se repete de verdade (ex.:
+  // "timeout") continuar falhando a cada retentativa simulada, em vez de
+  // sempre ser autorizada por padrao - permite testar o esgotamento das
+  // tentativas de forma realista.
   const resultado = await provider.autorizar({
     chaveAcesso: item.payload.chaveAcesso,
     xmlAssinado: doc.xml_assinado,
     ambiente: "simulacao",
+    cenarioSimulado: (doc.cenario_simulado as CenarioSimulado | null) ?? undefined,
   });
 
   if (resultado.tipo === "autorizado") {
@@ -98,15 +111,29 @@ export async function processarUmItemDaFila(
     return "falha_temporaria";
   }
 
-  const motivoFinal = resultado.tipo === "erro_comunicacao" ? resultado.motivo : resultado.motivo;
   await db.query(
     `UPDATE fila_processamento SET status = 'falha_terminal', tentativas = $1, erro = $2 WHERE id = $3`,
-    [novasTentativas, motivoFinal, item.id],
+    [novasTentativas, resultado.motivo, item.id],
   );
+
+  // Esgotar as tentativas NUNCA transforma uma falha de comunicacao em
+  // rejeicao fiscal (Etapa 5.6, achado M2) - "rejeitado" so acontece aqui se
+  // o proprio resultado desta ultima tentativa for, de fato, uma rejeicao
+  // fiscal confirmada pelo provider. Para erro_comunicacao, o status final
+  // vem de statusFinalParaErroComunicacao (ver comentario la): permanece
+  // 'erro_comunicacao' se a falha for comprovadamente anterior a qualquer
+  // transmissao, ou vira 'situacao_desconhecida' se houve transmissao
+  // potencialmente realizada cujo desfecho real nunca foi confirmado.
   if (resultado.tipo === "rejeitado") {
     await db.query(
       `UPDATE documentos_fiscais SET status = 'rejeitado', codigo_rejeicao = $1, motivo_rejeicao = $2, atualizado_em = now() WHERE id = $3`,
       [resultado.codigo, resultado.motivo, item.payload.documentoId],
+    );
+  } else {
+    const statusFinal = statusFinalParaErroComunicacao(resultado.transmissaoPotencialmenteRealizada);
+    await db.query(
+      `UPDATE documentos_fiscais SET status = $1, motivo_rejeicao = $2, atualizado_em = now() WHERE id = $3`,
+      [statusFinal, resultado.motivo, item.payload.documentoId],
     );
   }
   return "falha_terminal";

@@ -82,7 +82,10 @@ CREATE TABLE solicitacoes_emissao (
 
 CREATE TABLE documentos_fiscais (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  solicitacao_id uuid NOT NULL REFERENCES solicitacoes_emissao(id),
+  -- UNIQUE (nao so NOT NULL REFERENCES): reforca no banco, nao so na logica
+  -- de aplicacao, que uma solicitacao nunca gera mais de um documento
+  -- (achado M3 da auditoria da Etapa 5.5 - RELATORIO_AUDITORIA_ETAPA_5_5.md).
+  solicitacao_id uuid NOT NULL UNIQUE REFERENCES solicitacoes_emissao(id),
   serie_id uuid NOT NULL REFERENCES series(id),
   estabelecimento_id uuid NOT NULL REFERENCES estabelecimentos(id),
   modelo char(2) NOT NULL DEFAULT '65',
@@ -90,13 +93,20 @@ CREATE TABLE documentos_fiscais (
   numero bigint NOT NULL,
   ambiente text NOT NULL CHECK (ambiente IN ('simulacao')),
   chave_acesso char(44) NOT NULL UNIQUE,
+  -- 'situacao_desconhecida' (Etapa 5.6, achado M2): usado SOMENTE quando uma
+  -- falha de comunicacao ocorre apos uma transmissao potencialmente
+  -- realizada (ex.: timeout aguardando resposta) - nunca para uma falha
+  -- comprovadamente anterior ao envio, e nunca como substituto de
+  -- 'rejeitado' (que exige uma rejeicao fiscal confirmada). Ver
+  -- apps/fiscal-api/src/servicos/statusErroComunicacao.ts.
   status text NOT NULL CHECK (
     status IN (
       'pendente_retorno',
       'autorizado',
       'rejeitado',
       'cancelado',
-      'erro_comunicacao'
+      'erro_comunicacao',
+      'situacao_desconhecida'
     )
   ),
   protocolo text,

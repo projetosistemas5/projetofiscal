@@ -62,13 +62,17 @@ test("Cenario C - indisponivel: erro de comunicacao temporario, tambem enfileira
   assert.equal(fila.rows.length, 1);
 });
 
-test("Cenario C - resposta invalida: erro NAO temporario, nao deve ser enfileirado", async () => {
+test("Cenario C - resposta invalida: erro NAO temporario, mas com transmissao potencialmente realizada -> situacao_desconhecida, nao deve ser enfileirado", async () => {
   const ctx = await montarContextoTeste();
   const solicitacao = montarSolicitacao(ctx, { cenarioSimulado: "resposta_invalida" });
 
   const resultado = await emitirDocumentoSimulado(ctx.db, ctx.provider, solicitacao);
 
-  assert.equal(resultado.status, "erro_comunicacao");
+  // "resposta_invalida" significa que uma resposta FOI recebida (so nao pode
+  // ser interpretada com seguranca) - a transmissao certamente aconteceu, o
+  // desfecho real e desconhecido. Por isso vira 'situacao_desconhecida', e
+  // NUNCA 'rejeitado' nem um 'erro_comunicacao' generico (Etapa 5.6, M2).
+  assert.equal(resultado.status, "situacao_desconhecida");
   const fila = await ctx.db.query("SELECT * FROM fila_processamento");
   assert.equal(fila.rows.length, 0, "erro nao-temporario nao deve gerar reprocessamento");
 });
