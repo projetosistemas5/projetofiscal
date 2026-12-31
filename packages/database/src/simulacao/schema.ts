@@ -12,6 +12,16 @@
  * 'simulacao' - impossibilidade estrutural (nao so por codigo de aplicacao) de
  * uma linha de homologacao/producao entrar neste banco.
  */
+import { CENARIOS_SIMULADOS } from "@motor-fiscal/fiscal-core";
+
+/**
+ * Lista SQL dos valores validos de cenario_simulado, derivada de
+ * CENARIOS_SIMULADOS (fiscal-core) - nunca escrita a mao aqui (Etapa 5.8,
+ * achado M6): uma unica fonte de verdade para o tipo TypeScript, o enum Zod
+ * do corpo HTTP (tiposApi.ts) e este CHECK do banco.
+ */
+const CENARIOS_SIMULADOS_SQL = CENARIOS_SIMULADOS.map((c) => `'${c}'`).join(", ");
+
 export const SCHEMA_SIMULACAO_SQL = `
 CREATE TABLE empresas (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -76,6 +86,39 @@ CREATE TABLE solicitacoes_emissao (
   payload_hash char(64) NOT NULL,
   payload jsonb NOT NULL,
   documento_id uuid,
+  -- Etapa 5.10, Bloco C (RELATORIO_DIAGNOSTICO_ETAPA_5_9.md): conta quantas
+  -- vezes uma rotina de recuperacao de solicitacoes orfas (documento_id ainda
+  -- NULL, ja antiga o suficiente para presumir que o processo original morreu)
+  -- tentou retomar esta solicitacao. Nunca incrementada pelo fluxo normal de
+  -- emissao - so por recuperacaoOrfas.ts.
+  tentativas_recuperacao integer NOT NULL DEFAULT 0,
+  -- Etapa 5.10, Bloco D (correcao pos-achado de duplicidade real sob
+  -- concorrencia genuina - ver comentario em recuperacaoOrfas.ts): marca
+  -- QUANDO a ultima tentativa de reivindicacao desta orfa foi feita.
+  -- tentativas_recuperacao sozinha NAO basta para exclusividade - ela so
+  -- impede retomadas infinitas, nunca impede que DUAS reivindicacoes quase
+  -- simultaneas vejam o MESMO contador (ex.: 0 -> 1) e as DUAS considerem a
+  -- linha elegivel. Esta coluna e o marcador exclusivo de verdade: enquanto
+  -- estiver "recente" (dentro do cooldown), a linha fica fora da selecao,
+  -- fechando exatamente a janela entre o COMMIT da reivindicacao e o COMMIT
+  -- da criacao do documento (quando a reivindicacao nao pode mais segurar o
+  -- lock da linha - ver recuperacaoOrfas.ts).
+  recuperacao_reivindicada_em timestamptz,
+  -- Etapa 5.11 (correcao dos achados criticos 1 e 2 de
+  -- RELATORIO_AUDITORIA_ETAPA_5_10.md): fencing token de reivindicacao.
+  -- recuperacao_reivindicada_em (cooldown) decide SO quando uma NOVA
+  -- reivindicacao pode comecar - nunca protege um worker que ja comecou a
+  -- trabalhar de DESCOBRIR que perdeu a reivindicacao (o cooldown expirar e
+  -- outro worker reivindicar de novo nao avisa, por si so, o worker antigo).
+  -- recuperacao_epoca resolve exatamente essa lacuna: incrementado
+  -- atomicamente na MESMA transacao (FOR UPDATE) que reivindica a orfa -
+  -- como essa transacao e serializada pelo lock da linha, so pode existir
+  -- UMA reivindicacao com a epoca mais recente a qualquer instante. Quem
+  -- reivindicou guarda sua epoca; antes de qualquer trabalho caro/irreversivel
+  -- (numeracao, insercao do documento), reconfirma que a epoca no banco ainda
+  -- e a mesma - se nao for, outra reivindicacao ja a sucedeu, e o worker
+  -- antigo aborta em vez de concluir a operacao (ver recuperacaoOrfas.ts).
+  recuperacao_epoca integer NOT NULL DEFAULT 0,
   criado_em timestamptz NOT NULL DEFAULT now(),
   UNIQUE (sistema_comercial_id, estabelecimento_id, identificador_idempotencia)
 );
@@ -114,7 +157,12 @@ CREATE TABLE documentos_fiscais (
   motivo_rejeicao text,
   xml text,
   xml_assinado text,
-  cenario_simulado text,
+  -- CHECK (Etapa 5.8, achado M6 - RELATORIO_AUDITORIA_ETAPA_5_5.md): restringe
+  -- aos valores de CENARIOS_SIMULADOS (fiscal-core) - NULL continua permitido
+  -- (semantica SQL padrao: uma linha de CHECK so falha quando a expressao da
+  -- FALSE, nunca quando da NULL), ja que nem todo documento tem um cenario
+  -- simulado definido.
+  cenario_simulado text CHECK (cenario_simulado IN (${CENARIOS_SIMULADOS_SQL})),
   criado_em timestamptz NOT NULL DEFAULT now(),
   atualizado_em timestamptz NOT NULL DEFAULT now(),
   UNIQUE (estabelecimento_id, modelo, serie, numero, ambiente)

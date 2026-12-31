@@ -7,7 +7,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start:simulacao": "npm run build && node dist/index.js",
-    "test": "npm run build && node --test \"dist/test/**/*.test.js\""
+    "test": "npm run build && node --test \"dist/test/**/*.test.js\"",
+    "test:postgres": "npm run build && node --env-file-if-exists=.env.test.local scripts/executarTestesPostgres.mjs"
   },
   "dependencies": {
     "@motor-fiscal/database": "0.0.0",
@@ -16,7 +17,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "7.1.2",
-    "@types/node": "24.19.5"
+    "@types/node": "24.19.5",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "typescript": "7.1.2"
   }
 }

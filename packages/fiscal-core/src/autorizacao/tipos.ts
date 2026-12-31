@@ -14,13 +14,25 @@ export interface SolicitacaoAutorizacao {
   cenarioSimulado?: CenarioSimulado;
 }
 
-export type CenarioSimulado =
-  | "autorizacao"
-  | "rejeicao_781"
-  | "rejeicao_ficticia_9999"
-  | "timeout"
-  | "indisponivel"
-  | "resposta_invalida";
+/**
+ * Fonte unica de verdade dos valores validos de cenario simulado (Etapa 5.8,
+ * achado M6 - RELATORIO_AUDITORIA_ETAPA_5_5.md): o tipo CenarioSimulado e
+ * DERIVADO deste array, nunca o contrario - evita a lista existir duas vezes
+ * (uma no tipo, outra em algum schema Zod/SQL) e divergir com o tempo.
+ * Consumido por: MockFiscalAuthorizationProvider.ts (switch), tiposApi.ts
+ * (enum Zod do corpo HTTP) e packages/database/src/simulacao/schema.ts
+ * (CHECK da coluna documentos_fiscais.cenario_simulado).
+ */
+export const CENARIOS_SIMULADOS = [
+  "autorizacao",
+  "rejeicao_781",
+  "rejeicao_ficticia_9999",
+  "timeout",
+  "indisponivel",
+  "resposta_invalida",
+] as const;
+
+export type CenarioSimulado = (typeof CENARIOS_SIMULADOS)[number];
 
 export type ResultadoAutorizacao =
   | { tipo: "autorizado"; protocolo: string; dhRecbto: string }

@@ -10,10 +10,13 @@
     "test:migration-local": "node scripts/testarMigrationLocal.mjs"
   },
   "dependencies": {
+    "@motor-fiscal/fiscal-core": "0.0.0",
+    "pg": "^8.23.1",
     "pg-mem": "3.0.14"
   },
   "devDependencies": {
-    "typescript": "7.1.2",
-    "@types/node": "24.19.5"
+    "@types/node": "24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "7.1.2"
   }
 }

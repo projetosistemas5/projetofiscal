@@ -41,6 +41,27 @@ function aguardar(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Etapa 5.8, achado M6 (RELATORIO_AUDITORIA_ETAPA_5_5.md): lancada quando
+ * autorizar() recebe um cenarioSimulado que nao e nenhum dos valores de
+ * CENARIOS_SIMULADOS. O TypeScript e o Zod (tiposApi.ts) ja impedem isso no
+ * fluxo normal da API; a CHECK de documentos_fiscais.cenario_simulado
+ * (schema.ts) ja impede um valor invalido de chegar a ser lido do banco. Esta
+ * excecao e so a ultima camada de defesa, para um valor corrompido/injetado
+ * que escape das duas anteriores (ex.: chamada direta do provider em
+ * teste/codigo futuro) - NUNCA resolve silenciosamente para sucesso.
+ */
+export class CenarioSimuladoInvalidoError extends Error {
+  constructor(valorRecebido: string) {
+    super(
+      `Cenario simulado desconhecido: "${valorRecebido}". Nao corresponde a ` +
+        `nenhum valor de CENARIOS_SIMULADOS - recusado explicitamente, nunca ` +
+        `tratado como autorizacao bem-sucedida.`,
+    );
+    this.name = "CenarioSimuladoInvalidoError";
+  }
+}
+
 export class MockFiscalAuthorizationProvider implements FiscalAuthorizationProvider {
   private readonly estados = new Map<string, EstadoDocumentoSimulado>();
 
@@ -96,12 +117,20 @@ export class MockFiscalAuthorizationProvider implements FiscalAuthorizationProvi
         this.estados.set(input.chaveAcesso, { status: "rejeitado", codigo: "9999", motivo });
         return { tipo: "rejeitado", codigo: "9999", motivo };
       }
-      case "autorizacao":
-      default: {
+      case "autorizacao": {
         const protocolo = gerarProtocoloFicticio();
         const dhRecbto = new Date().toISOString();
         this.estados.set(input.chaveAcesso, { status: "autorizado", protocolo });
         return { tipo: "autorizado", protocolo, dhRecbto };
+      }
+      default: {
+        // Etapa 5.8, achado M6: nunca resolver um cenario desconhecido para
+        // sucesso (nem para rejeicao fiscal, nem para erro_comunicacao) -
+        // lancar erro explicito. "cenario" ja e "never" aqui para o
+        // TypeScript (os 6 valores validos de CenarioSimulado foram todos
+        // tratados acima) - so alcancavel com um valor que escapou das
+        // camadas de validacao anteriores.
+        throw new CenarioSimuladoInvalidoError(cenario as string);
       }
     }
   }

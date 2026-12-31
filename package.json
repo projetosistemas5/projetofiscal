@@ -14,5 +14,8 @@
     "test:etapa3": "npm run build -w @motor-fiscal/fiscal-core && node packages/fiscal-core/dist/scripts/gerarXmlExemplo.js",
     "test:etapa4": "npm run build -w @motor-fiscal/fiscal-core && node packages/fiscal-core/dist/scripts/testarAssinatura.js",
     "test:etapa5": "npm run build -w @motor-fiscal/fiscal-core && node packages/fiscal-core/dist/scripts/validarXsd.js"
+  },
+  "allowScripts": {
+    "@embedded-postgres/windows-x64@19.0.0-beta.20": true
   }
 }

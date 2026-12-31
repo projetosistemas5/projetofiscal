@@ -22,6 +22,16 @@ import { statusFinalParaErroComunicacao } from "./statusErroComunicacao.js";
 
 const MAX_TENTATIVAS = 3;
 
+/**
+ * Subconjunto TERMINAL/resolvido de documentos_fiscais.status (Etapa 5.8,
+ * achado M5): um documento nesse estado nunca deve ser reprocessado nem
+ * reautorizado, mesmo que uma tarefa 'pendente' inconsistente aponte para
+ * ele. Deliberadamente NAO inclui 'pendente_retorno' nem 'erro_comunicacao' -
+ * esses dois sao exatamente os estados em que o reprocessamento DEVE
+ * continuar acontecendo.
+ */
+const STATUS_DOCUMENTO_JA_RESOLVIDOS = new Set(["cancelado", "autorizado", "rejeitado", "situacao_desconhecida"]);
+
 export interface ResultadoProcessamentoFila {
   processados: number;
   concluidos: number;
@@ -74,8 +84,15 @@ export async function processarUmItemDaFila(
   );
   const doc = docAtual.rows[0];
 
-  if (!doc || doc.status === "cancelado" || doc.status === "autorizado" || doc.status === "rejeitado") {
-    // Documento ja resolvido por outro caminho - nunca reprocessar duplicado.
+  if (!doc || STATUS_DOCUMENTO_JA_RESOLVIDOS.has(doc.status)) {
+    // Documento ja resolvido por outro caminho - nunca reprocessar duplicado,
+    // e NUNCA chamar provider.autorizar() de novo para ele (Etapa 5.8, achado
+    // M5 - RELATORIO_AUDITORIA_ETAPA_5_5.md). 'situacao_desconhecida' esta
+    // nesta lista: mesmo que exista (por alguma inconsistencia) uma tarefa
+    // 'pendente' na fila apontando para um documento ja em
+    // 'situacao_desconhecida', esta guarda intercepta antes de qualquer nova
+    // tentativa de autorizacao - nao implementa reconciliacao com o provider
+    // (fora do escopo desta etapa), so impede uma segunda autorizacao indevida.
     await db.query(`UPDATE fila_processamento SET status = 'concluida' WHERE id = $1`, [item.id]);
     return "concluido";
   }

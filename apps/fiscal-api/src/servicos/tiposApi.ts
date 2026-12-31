@@ -1,15 +1,8 @@
 import { z } from "zod";
 import { EmitenteFicticioSchema, ItemFicticioSchema } from "@motor-fiscal/shared";
-import type { CenarioSimulado } from "@motor-fiscal/fiscal-core";
+import { CENARIOS_SIMULADOS } from "@motor-fiscal/fiscal-core";
 
-export const CENARIOS_SIMULADOS = [
-  "autorizacao",
-  "rejeicao_781",
-  "rejeicao_ficticia_9999",
-  "timeout",
-  "indisponivel",
-  "resposta_invalida",
-] as const satisfies readonly CenarioSimulado[];
+export { CENARIOS_SIMULADOS };
 
 export const SolicitacaoEmissaoSchema = z.object({
   sistemaComercialId: z.string().uuid(),
@@ -41,5 +34,23 @@ export class ConflitoIdempotenciaError extends Error {
         "mas com payload DIFERENTE do original - reuso indevido de chave de idempotencia.",
     );
     this.name = "ConflitoIdempotenciaError";
+  }
+}
+
+/**
+ * Etapa 5.11 (correcao do achado critico 1 de RELATORIO_AUDITORIA_ETAPA_5_10.md):
+ * lancado pelo fencing token de reivindicacao de solicitacoes orfas quando um
+ * worker descobre, ao reconfirmar sua posse, que outra reivindicacao mais
+ * recente ja sucedeu a dele - nunca deve prosseguir (consumir numeracao,
+ * criar documento, chamar o provider) depois disso. Nunca indica corrupcao
+ * de dados: e o comportamento ESPERADO de um worker que perdeu a corrida.
+ */
+export class ReivindicacaoPerdidaError extends Error {
+  constructor(solicitacaoId: string) {
+    super(
+      `Reivindicacao de recuperacao da solicitacao ${solicitacaoId} foi perdida ` +
+        "para outro worker (fencing token divergente) - abortando antes de consumir recursos.",
+    );
+    this.name = "ReivindicacaoPerdidaError";
   }
 }
