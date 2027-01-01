@@ -15,21 +15,12 @@ import {
 } from "../servicos/cancelamento.js";
 import { processarUmItemDaFila } from "../servicos/fila.js";
 import { ConflitoIdempotenciaError } from "../servicos/tiposApi.js";
-import { AMBIENTE_PERMITIDO } from "../ambiente.js";
+import { rotearV1 } from "./rotasV1.js";
+import { enviarJson } from "./respostaJson.js";
 
 export interface ContextoServidor {
   db: PgLike;
   provider: FiscalAuthorizationProvider;
-}
-
-function enviarJson(res: ServerResponse, status: number, corpo: unknown): void {
-  const texto = JSON.stringify({ ambiente: AMBIENTE_PERMITIDO, ...toObjeto(corpo) });
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
-  res.end(texto);
-}
-
-function toObjeto(valor: unknown): Record<string, unknown> {
-  return typeof valor === "object" && valor !== null ? (valor as Record<string, unknown>) : { dado: valor };
 }
 
 async function lerCorpoJson(req: IncomingMessage): Promise<unknown> {
@@ -61,6 +52,11 @@ async function rotear(req: IncomingMessage, res: ServerResponse, ctx: ContextoSe
   if (metodo === "GET" && partes.length === 1 && partes[0] === "saude") {
     enviarJson(res, 200, { ok: true });
     return;
+  }
+
+  if (partes[0] === "v1") {
+    const tratado = await rotearV1(req, res, ctx, metodo, partes, url);
+    if (tratado) return;
   }
 
   if (metodo === "POST" && partes.length === 2 && partes[0] === "simulacao" && partes[1] === "emissao") {

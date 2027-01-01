@@ -23,8 +23,8 @@ export async function seedEmissorFicticio(db: PgLike): Promise<EmissorFicticioSe
 
   const estabelecimento = await db.query<{ id: string }>(
     `INSERT INTO estabelecimentos
-       (empresa_id, cnpj, inscricao_estadual, uf, codigo_ibge_municipio, endereco)
-     VALUES ($1, '11111111000191', '0011111110011', 'MG', '3106200', $2::jsonb)
+       (empresa_id, razao_social, cnpj, inscricao_estadual, uf, codigo_ibge_municipio, endereco)
+     VALUES ($1, 'COMERCIO EXEMPLO LTDA (SIMULACAO)', '11111111000191', '0011111110011', 'MG', '3106200', $2::jsonb)
      RETURNING id`,
     [
       empresaId,

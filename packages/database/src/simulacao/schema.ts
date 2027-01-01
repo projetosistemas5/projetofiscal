@@ -31,17 +31,44 @@ CREATE TABLE empresas (
   criado_em timestamptz NOT NULL DEFAULT now()
 );
 
+-- grupos_empresariais: versao REDUZIDA do equivalente real (supabase/migrations/
+-- 0006), so com o minimo que a avaliacao de permissoes (Etapa 6) precisa:
+-- situacao (ativo/arquivado) e referencia de controladora. Sem
+-- historico_controladora_grupo (nao consumido por nenhuma logica da Etapa 6).
+CREATE TABLE grupos_empresariais (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome text NOT NULL,
+  situacao text NOT NULL DEFAULT 'ativo' CHECK (situacao IN ('ativo', 'arquivado')),
+  estabelecimento_controlador_id uuid
+);
+
 CREATE TABLE estabelecimentos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES empresas(id),
+  -- razao_social: espelha supabase/migrations/0007 (secao 1), que moveu este
+  -- dado para o proprio estabelecimento (principal cadastro independente) -
+  -- usado pelo endpoint GET /v1/estabelecimentos (Etapa 6).
+  razao_social text NOT NULL,
   cnpj char(14) NOT NULL,
   inscricao_estadual text NOT NULL,
   uf char(2) NOT NULL,
   codigo_ibge_municipio char(7) NOT NULL,
   endereco jsonb NOT NULL,
   ambiente_padrao text NOT NULL DEFAULT 'simulacao' CHECK (ambiente_padrao IN ('simulacao')),
+  -- Titularidade tecnica (espelha supabase/migrations/0006/0007, reduzido):
+  -- NULL = estabelecimento independente, preenchido = integra o grupo.
+  grupo_empresarial_id uuid REFERENCES grupos_empresariais(id),
   criado_em timestamptz NOT NULL DEFAULT now(),
   UNIQUE (empresa_id, inscricao_estadual, uf)
+);
+
+-- configuracoes_fiscais: espelha supabase/migrations/0001 (mesmas colunas),
+-- usada pelo endpoint GET /v1/estabelecimentos/:id/configuracao (Etapa 6).
+CREATE TABLE configuracoes_fiscais (
+  estabelecimento_id uuid PRIMARY KEY REFERENCES estabelecimentos(id),
+  versao_qrcode text NOT NULL DEFAULT '2.00' CHECK (versao_qrcode IN ('2.00', '3.00')),
+  ambiente_ativo text NOT NULL DEFAULT 'homologacao' CHECK (ambiente_ativo IN ('homologacao', 'producao')),
+  serie_padrao integer NOT NULL DEFAULT 1
 );
 
 CREATE TABLE produtos_fiscais (
@@ -57,10 +84,69 @@ CREATE TABLE produtos_fiscais (
   UNIQUE (empresa_id, codigo_interno)
 );
 
+-- situacao/permissoes: espelham supabase/migrations/0008 (reduzido) - campos
+-- que ja existiam no MODELO do painel administrativo
+-- (apps/admin/src/lib/sistemasComerciais/types.ts), nunca antes persistidos
+-- neste schema de simulacao. Necessarios para a API /v1 (Etapa 6) avaliar
+-- "sistema ativo" e "operacao concedida" no backend.
 CREATE TABLE sistemas_comerciais (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES empresas(id),
-  nome text NOT NULL
+  nome text NOT NULL,
+  situacao text NOT NULL DEFAULT 'ativo' CHECK (situacao IN ('ativo', 'inativo')),
+  -- titular_id (espelha supabase/migrations/0007 - sem a tabela titulares
+  -- aqui, que este schema reduzido nao replica): NULL = titularidade ainda
+  -- nao resolvida/ambigua. Usado so para a validacao de "titularidade
+  -- resolvida" antes de conceder uma autorizacao (Etapa 6, secao 5) - nunca
+  -- para a autenticacao em si.
+  titular_id uuid,
+  -- Sem CHECK de valores validos aqui (ao contrario da migration 0008 real):
+  -- pg-mem nao suporta o operador de contencao de array <@ ('operator does
+  -- not exist: text[] <@ text[]'), e tentar recria-lo quebraria a criacao da
+  -- tabela para TODOS os testes deste pacote de simulacao. A validacao dos
+  -- valores permitidos de permissoes e feita em codigo de aplicacao
+  -- (OPERACOES_SISTEMA_COMERCIAL, @motor-fiscal/shared) e, no Postgres real,
+  -- pela propria migration 0008.
+  permissoes text[] NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE api_keys (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sistema_comercial_id uuid NOT NULL REFERENCES sistemas_comerciais(id),
+  chave_hash text NOT NULL UNIQUE,
+  descricao text,
+  criado_em timestamptz NOT NULL DEFAULT now(),
+  revogada_em timestamptz,
+  ultimo_uso_em timestamptz
+);
+
+CREATE TABLE autorizacoes_estabelecimento (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sistema_comercial_id uuid NOT NULL REFERENCES sistemas_comerciais(id),
+  estabelecimento_id uuid NOT NULL REFERENCES estabelecimentos(id),
+  situacao text NOT NULL DEFAULT 'autorizado' CHECK (situacao IN ('autorizado', 'revogado')),
+  autorizado_em timestamptz NOT NULL DEFAULT now(),
+  revogado_em timestamptz,
+  UNIQUE (sistema_comercial_id, estabelecimento_id)
+);
+
+CREATE TABLE permissoes_padrao_grupo (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  grupo_empresarial_id uuid NOT NULL REFERENCES grupos_empresariais(id),
+  operacao text NOT NULL,
+  permitido boolean NOT NULL,
+  atualizado_em timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (grupo_empresarial_id, operacao)
+);
+
+CREATE TABLE excecoes_permissao_estabelecimento (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  estabelecimento_id uuid NOT NULL REFERENCES estabelecimentos(id),
+  operacao text NOT NULL,
+  permitido boolean NOT NULL,
+  criado_em timestamptz NOT NULL DEFAULT now(),
+  atualizado_em timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (estabelecimento_id, operacao)
 );
 
 CREATE TABLE series (
