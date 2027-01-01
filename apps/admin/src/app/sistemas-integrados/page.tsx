@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Search, RotateCcw, Plug } from "lucide-react";
-import type { Empresa } from "@/lib/cadastros/types";
-import { listarEmpresas } from "@/lib/cadastros/empresasService";
 import type { SistemaComercial } from "@/lib/sistemasComerciais/types";
 import { LABEL_AMBIENTE_PERMITIDO_SISTEMA } from "@/lib/sistemasComerciais/types";
 import { listarSistemasComerciais, restaurarSistemasComerciaisDemonstracao } from "@/lib/sistemasComerciais/sistemasComerciaisService";
+import { listarAutorizacoesPorSistema } from "@/lib/sistemasComerciais/autorizacoesService";
 import { useListaFiltrada } from "@/lib/hooks/useListaFiltrada";
 import { Panel } from "@/components/ui/Panel";
 import { Input } from "@/components/ui/Input";
@@ -19,18 +18,17 @@ import { useToast } from "@/components/ui/ToastProvider";
 
 export default function SistemasIntegradosPage() {
   const [sistemas, setSistemas] = useState<SistemaComercial[] | null>(null);
-  const [empresas, setEmpresas] = useState<Empresa[] | null>(null);
   const { notificarSucesso } = useToast();
 
   useEffect(() => {
     setSistemas(listarSistemasComerciais());
-    setEmpresas(listarEmpresas());
   }, []);
 
-  const empresaPorId = useMemo(() => {
-    const mapa = new Map((empresas ?? []).map((e) => [e.id, e]));
-    return (id: string) => mapa.get(id);
-  }, [empresas]);
+  const contarEstabelecimentosAutorizados = useCallback(
+    (sistemaComercialId: string) =>
+      listarAutorizacoesPorSistema(sistemaComercialId).filter((a) => a.situacao === "autorizado").length,
+    [],
+  );
 
   const {
     busca,
@@ -49,14 +47,13 @@ export default function SistemasIntegradosPage() {
     camposBusca: (s) => [s.nome, s.identificadorInterno],
     filtros: {
       situacao: (s, valor) => s.situacao === valor,
-      empresaId: (s, valor) => s.empresaId === valor,
       ambiente: (s, valor) => s.ambientePermitido === valor,
     },
     ordenacaoPadrao: { campo: "nome", direcao: "asc" },
     comparadores: {
       nome: (a, b) => a.nome.localeCompare(b.nome, "pt-BR"),
-      empresa: (a, b) =>
-        (empresaPorId(a.empresaId)?.razaoSocial ?? "").localeCompare(empresaPorId(b.empresaId)?.razaoSocial ?? "", "pt-BR"),
+      estabelecimentosAutorizados: (a, b) =>
+        contarEstabelecimentosAutorizados(a.id) - contarEstabelecimentosAutorizados(b.id),
       situacao: (a, b) => a.situacao.localeCompare(b.situacao),
       ambiente: (a, b) => a.ambientePermitido.localeCompare(b.ambientePermitido),
       criadoEm: (a, b) => a.criadoEm.localeCompare(b.criadoEm),
@@ -69,7 +66,7 @@ export default function SistemasIntegradosPage() {
     notificarSucesso("Dados de demonstração de sistemas comerciais restaurados.");
   }
 
-  if (sistemas === null || empresas === null) {
+  if (sistemas === null) {
     return <div className="h-40" />;
   }
 
@@ -101,19 +98,11 @@ export default function SistemasIntegradosPage() {
       </div>
 
       <Panel titulo="Filtros">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="relative lg:col-span-2">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400" strokeWidth={1.75} />
             <Input value={busca} onChange={(e) => definirBusca(e.target.value)} placeholder="Buscar por nome ou identificador" className="pl-9" />
           </div>
-          <Select value={valoresFiltro.empresaId ?? ""} onChange={(e) => definirFiltro("empresaId", e.target.value)}>
-            <option value="">Todas as empresas</option>
-            {empresas.map((empresa) => (
-              <option key={empresa.id} value={empresa.id}>
-                {empresa.razaoSocial}
-              </option>
-            ))}
-          </Select>
           <Select value={valoresFiltro.situacao ?? ""} onChange={(e) => definirFiltro("situacao", e.target.value)}>
             <option value="">Todas as situações</option>
             <option value="ativo">Ativos</option>
@@ -135,7 +124,12 @@ export default function SistemasIntegradosPage() {
           <EmptyState titulo="Nenhum sistema comercial encontrado" descricao="Ajuste os filtros ou cadastre um novo sistema." icon={Plug} />
         ) : (
           <>
-            <SistemasComerciaisTable sistemas={itens} empresaPorId={empresaPorId} ordenacao={ordenacao} onOrdenar={alternarOrdenacao} />
+            <SistemasComerciaisTable
+              sistemas={itens}
+              contarEstabelecimentosAutorizados={contarEstabelecimentosAutorizados}
+              ordenacao={ordenacao}
+              onOrdenar={alternarOrdenacao}
+            />
             <Pagination pagina={pagina} totalPaginas={totalPaginas} totalResultados={totalResultados} onMudarPagina={definirPagina} />
           </>
         )}

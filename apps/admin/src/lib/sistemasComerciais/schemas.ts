@@ -18,7 +18,6 @@ export const sistemaComercialSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9][a-z0-9-_]{2,39}$/, "Use apenas letras minúsculas, números, hífen ou underline (mínimo 3 caracteres)."),
   descricao: z.string().trim().optional(),
-  empresaId: z.string().min(1, "Selecione a empresa responsável."),
   situacao: z.enum(["ativo", "inativo"]),
   ambientePermitido: z.enum(["homologacao", "producao", "ambos"]),
   observacoes: z.string().trim().optional(),

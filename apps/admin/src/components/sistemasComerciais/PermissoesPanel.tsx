@@ -2,19 +2,12 @@
 
 import { Check } from "lucide-react";
 import type { PermissaoSistema, SistemaComercial } from "@/lib/sistemasComerciais/types";
-import { LABEL_PERMISSAO_SISTEMA } from "@/lib/sistemasComerciais/types";
+import { OPERACOES_SISTEMA_COMERCIAL, DEFINICAO_OPERACOES } from "@/lib/permissoes/operacoes";
 import { atualizarPermissoes } from "@/lib/sistemasComerciais/sistemasComerciaisService";
 import { Panel } from "@/components/ui/Panel";
 import { useToast } from "@/components/ui/ToastProvider";
 
-const TODAS_PERMISSOES: PermissaoSistema[] = [
-  "emitir_nfce",
-  "consultar_documentos",
-  "consultar_situacao_documentos",
-  "solicitar_cancelamento",
-  "consultar_eventos",
-  "consultar_estabelecimentos_autorizados",
-];
+const TODAS_PERMISSOES: PermissaoSistema[] = OPERACOES_SISTEMA_COMERCIAL;
 
 interface PermissoesPanelProps {
   sistema: SistemaComercial;
@@ -64,7 +57,7 @@ export function PermissoesPanel({ sistema, onAtualizado }: PermissoesPanelProps)
               >
                 {concedida ? <Check className="size-3 text-white" strokeWidth={3} /> : null}
               </span>
-              {LABEL_PERMISSAO_SISTEMA[permissao]}
+              {DEFINICAO_OPERACOES[permissao].label}
             </button>
           );
         })}

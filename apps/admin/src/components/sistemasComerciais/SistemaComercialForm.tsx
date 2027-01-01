@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import type { Empresa } from "@/lib/cadastros/types";
+import { useState, type FormEvent } from "react";
 import type { SistemaComercial, SistemaComercialFormValues } from "@/lib/sistemasComerciais/types";
 import {
   sistemaComercialSchema,
@@ -24,7 +23,6 @@ function valoresIniciais(sistema?: SistemaComercial | null): SistemaComercialFor
       nome: sistema.nome,
       identificadorInterno: sistema.identificadorInterno,
       descricao: sistema.descricao ?? "",
-      empresaId: sistema.empresaId,
       situacao: sistema.situacao,
       ambientePermitido: sistema.ambientePermitido,
       observacoes: sistema.observacoes ?? "",
@@ -34,7 +32,6 @@ function valoresIniciais(sistema?: SistemaComercial | null): SistemaComercialFor
     nome: "",
     identificadorInterno: "",
     descricao: "",
-    empresaId: "",
     situacao: "ativo",
     ambientePermitido: "homologacao",
     observacoes: "",
@@ -51,22 +48,16 @@ function extrairErros(issues: { path: PropertyKey[]; message: string }[]): Recor
 }
 
 interface SistemaComercialFormProps {
-  empresas: Empresa[];
   sistemaInicial?: SistemaComercial | null;
   onSalvo: (sistema: SistemaComercial) => void;
   onCancelar: () => void;
 }
 
-export function SistemaComercialForm({ empresas, sistemaInicial, onSalvo, onCancelar }: SistemaComercialFormProps) {
+export function SistemaComercialForm({ sistemaInicial, onSalvo, onCancelar }: SistemaComercialFormProps) {
   const [valores, setValores] = useState<SistemaComercialFormInput>(() => valoresIniciais(sistemaInicial));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
   const { notificarSucesso, notificarErro } = useToast();
-
-  const empresasOrdenadas = useMemo(
-    () => [...empresas].sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR")),
-    [empresas],
-  );
 
   function atualizarCampo<K extends keyof SistemaComercialFormInput>(campo: K, valor: SistemaComercialFormInput[K]) {
     setValores((atual) => ({ ...atual, [campo]: valor }));
@@ -123,21 +114,6 @@ export function SistemaComercialForm({ empresas, sistemaInicial, onSalvo, onCanc
           </FormField>
           <FormField label="Descrição" className="sm:col-span-2" hint="Opcional">
             <Input value={valores.descricao} onChange={(e) => atualizarCampo("descricao", e.target.value)} />
-          </FormField>
-          <FormField label="Empresa responsável" obrigatorio erro={erros["empresaId"]} className="sm:col-span-2">
-            <Select
-              value={valores.empresaId}
-              onChange={(e) => atualizarCampo("empresaId", e.target.value)}
-              invalido={!!erros["empresaId"]}
-            >
-              <option value="">Selecione a empresa</option>
-              {empresasOrdenadas.map((empresa) => (
-                <option key={empresa.id} value={empresa.id}>
-                  {empresa.razaoSocial}
-                  {empresa.situacao === "inativo" ? " (inativa)" : ""}
-                </option>
-              ))}
-            </Select>
           </FormField>
           <FormField label="Situação" obrigatorio>
             <Select

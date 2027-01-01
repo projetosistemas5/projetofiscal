@@ -1,4 +1,3 @@
-import type { Empresa } from "@/lib/cadastros/types";
 import { BadgeSituacao } from "@/components/ui/BadgeSituacao";
 import { StatusPill } from "@/components/ui/StatusPill";
 import type { CredencialAcesso, SistemaComercial } from "@/lib/sistemasComerciais/types";
@@ -8,18 +7,16 @@ import { apresentarSituacaoIntegracao } from "./apresentacao";
 
 interface ResumoSistemaComercialProps {
   sistema: SistemaComercial;
-  empresa: Empresa | null;
   quantidadeEstabelecimentosAutorizados: number;
   credenciais: CredencialAcesso[];
 }
 
-export function ResumoSistemaComercial({ sistema, empresa, quantidadeEstabelecimentosAutorizados, credenciais }: ResumoSistemaComercialProps) {
+export function ResumoSistemaComercial({ sistema, quantidadeEstabelecimentosAutorizados, credenciais }: ResumoSistemaComercialProps) {
   const apresentacaoIntegracao = apresentarSituacaoIntegracao(sistema.situacaoIntegracao);
   const quantidadeCredenciaisAtivas = credenciais.filter((c) => calcularSituacaoCredencial(c) === "ativa").length;
 
   const itens: { label: string; valor: React.ReactNode }[] = [
     { label: "Situação do sistema", valor: <BadgeSituacao situacao={sistema.situacao} /> },
-    { label: "Empresa responsável", valor: empresa ? empresa.razaoSocial : "—" },
     { label: "Estabelecimentos autorizados", valor: String(quantidadeEstabelecimentosAutorizados) },
     { label: "Ambiente permitido", valor: LABEL_AMBIENTE_PERMITIDO_SISTEMA[sistema.ambientePermitido] },
     { label: "Situação da integração", valor: <StatusPill label={apresentacaoIntegracao.label} tom={apresentacaoIntegracao.tom} /> },

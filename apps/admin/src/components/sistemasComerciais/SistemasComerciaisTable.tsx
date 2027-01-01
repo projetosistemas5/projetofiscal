@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Eye, Pencil, ArrowUpDown } from "lucide-react";
-import type { Empresa } from "@/lib/cadastros/types";
 import type { SistemaComercial } from "@/lib/sistemasComerciais/types";
 import { LABEL_AMBIENTE_PERMITIDO_SISTEMA } from "@/lib/sistemasComerciais/types";
 import { BadgeSituacao } from "@/components/ui/BadgeSituacao";
@@ -16,7 +15,7 @@ interface ColunaOrdenavel {
 
 const COLUNAS: ColunaOrdenavel[] = [
   { campo: "nome", label: "Sistema" },
-  { campo: "empresa", label: "Empresa responsável" },
+  { campo: "estabelecimentosAutorizados", label: "Estabelecimentos autorizados" },
   { campo: "situacao", label: "Situação" },
   { campo: "ambiente", label: "Ambiente" },
   { campo: "criadoEm", label: "Cadastro" },
@@ -25,12 +24,17 @@ const COLUNAS: ColunaOrdenavel[] = [
 
 interface SistemasComerciaisTableProps {
   sistemas: SistemaComercial[];
-  empresaPorId: (empresaId: string) => Empresa | undefined;
+  contarEstabelecimentosAutorizados: (sistemaComercialId: string) => number;
   ordenacao: { campo: string; direcao: "asc" | "desc" };
   onOrdenar: (campo: string) => void;
 }
 
-export function SistemasComerciaisTable({ sistemas, empresaPorId, ordenacao, onOrdenar }: SistemasComerciaisTableProps) {
+export function SistemasComerciaisTable({
+  sistemas,
+  contarEstabelecimentosAutorizados,
+  ordenacao,
+  onOrdenar,
+}: SistemasComerciaisTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -49,14 +53,13 @@ export function SistemasComerciaisTable({ sistemas, empresaPorId, ordenacao, onO
         </thead>
         <tbody className="divide-y divide-neutral-100">
           {sistemas.map((sistema) => {
-            const empresa = empresaPorId(sistema.empresaId);
             return (
               <tr key={sistema.id}>
                 <td className="py-2.5 pr-4">
                   <p className="font-medium text-neutral-900">{sistema.nome}</p>
                   <p className="font-mono text-xs text-neutral-500">{sistema.identificadorInterno}</p>
                 </td>
-                <td className="py-2.5 pr-4 text-neutral-700">{empresa ? empresa.razaoSocial : "—"}</td>
+                <td className="py-2.5 pr-4 text-neutral-700">{contarEstabelecimentosAutorizados(sistema.id)}</td>
                 <td className="py-2.5 pr-4">
                   <BadgeSituacao situacao={sistema.situacao} />
                 </td>

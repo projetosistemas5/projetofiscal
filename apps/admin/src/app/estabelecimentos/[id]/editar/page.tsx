@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import type { Empresa, Estabelecimento } from "@/lib/cadastros/types";
+import type { Estabelecimento } from "@/lib/cadastros/types";
 import { buscarEstabelecimentoPorId } from "@/lib/cadastros/estabelecimentosService";
-import { listarEmpresas } from "@/lib/cadastros/empresasService";
 import { EstabelecimentoForm } from "@/components/cadastros/EstabelecimentoForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -14,14 +13,12 @@ export default function EditarEstabelecimentoPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [estabelecimento, setEstabelecimento] = useState<Estabelecimento | null | undefined>(undefined);
-  const [empresas, setEmpresas] = useState<Empresa[] | null>(null);
 
   useEffect(() => {
     setEstabelecimento(buscarEstabelecimentoPorId(id));
-    setEmpresas(listarEmpresas());
   }, [id]);
 
-  if (estabelecimento === undefined || empresas === null) {
+  if (estabelecimento === undefined) {
     return <div className="h-40" />;
   }
 
@@ -41,7 +38,6 @@ export default function EditarEstabelecimentoPage() {
         <h1 className="text-lg font-semibold text-neutral-900">Editar estabelecimento</h1>
       </div>
       <EstabelecimentoForm
-        empresas={empresas}
         estabelecimentoInicial={estabelecimento}
         onSalvo={(estabelecimentoSalvo) => router.push(`/estabelecimentos/${estabelecimentoSalvo.id}`)}
         onCancelar={() => router.push(`/estabelecimentos/${id}`)}

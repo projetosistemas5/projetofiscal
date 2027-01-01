@@ -3,13 +3,16 @@ import type { AutorizacaoEstabelecimento, CredencialAcesso, SistemaComercial } f
 /**
  * Dados FICTICIOS de demonstracao (Etapa 4). Cobertura deliberada:
  * - sistema-demo-1: ativo, integracao ativa, 2 estabelecimentos autorizados
- *   (mesma empresa, MG), 1 credencial ativa.
+ *   (mesmo grupo MG), 1 credencial ativa.
  * - sistema-demo-2: ativo, integracao ainda PENDENTE (sem URL, sem
  *   credenciais) - mostra o fluxo "cadastrado mas nao integrado".
- * - sistema-demo-3: INATIVO, vinculado a uma empresa SEM nenhum
- *   estabelecimento (emp-demo-4) - exercita o caso de borda de "autorizar
- *   estabelecimentos" quando nao ha nenhum disponivel; tambem cobre credencial
- *   revogada e credencial expirada.
+ * - sistema-demo-3: INATIVO, sem nenhum estabelecimento autorizado - exercita
+ *   o caso de borda de "autorizar estabelecimentos" sem nenhuma autorizacao
+ *   ativa; tambem cobre credencial revogada e credencial expirada.
+ *
+ * REESTRUTURACAO ARQUITETURAL: `permissoes` agora usa os nomes do catalogo
+ * canonico (src/lib/permissoes/operacoes.ts) - nao ha mais `empresaId` aqui,
+ * a autorizacao real e por estabelecimento (ver AUTORIZACOES_SEED abaixo).
  */
 export const SISTEMAS_COMERCIAIS_SEED: SistemaComercial[] = [
   {
@@ -17,14 +20,13 @@ export const SISTEMAS_COMERCIAIS_SEED: SistemaComercial[] = [
     nome: "ERP Perfumaria Essência",
     identificadorInterno: "erp-perfumaria-essencia",
     descricao: "Sistema de gestão comercial da rede de perfumaria e cosméticos (demonstração).",
-    empresaId: "emp-demo-1",
     situacao: "ativo",
     ambientePermitido: "homologacao",
     observacoes: "Primeiro sistema comercial de demonstração - cobre o fluxo completo de integração.",
     urlBaseApi: "https://api.erp-perfumaria-essencia.exemplo",
     situacaoIntegracao: "ativa",
     ultimaAtividadeEm: "2025-12-20T14:32:00.000Z",
-    permissoes: ["emitir_nfce", "consultar_documentos", "consultar_situacao_documentos"],
+    permissoes: ["emitir_nfce", "consultar_documentos_fiscais", "consultar_situacao_emissao"],
     criadoEm: "2025-05-10T09:00:00.000Z",
     atualizadoEm: "2025-12-20T14:32:00.000Z",
   },
@@ -33,7 +35,6 @@ export const SISTEMAS_COMERCIAIS_SEED: SistemaComercial[] = [
     nome: "PDV Varejo Exemplo",
     identificadorInterno: "pdv-varejo-exemplo",
     descricao: "Frente de caixa (PDV) do Varejo Exemplo - integração ainda em preparação.",
-    empresaId: "emp-demo-2",
     situacao: "ativo",
     ambientePermitido: "ambos",
     observacoes: "",
@@ -48,7 +49,6 @@ export const SISTEMAS_COMERCIAIS_SEED: SistemaComercial[] = [
     nome: "Sistema Legado Descontinuado",
     identificadorInterno: "sistema-legado-descontinuado",
     descricao: "Integração antiga, mantida só para consulta histórica.",
-    empresaId: "emp-demo-4",
     situacao: "inativo",
     ambientePermitido: "homologacao",
     observacoes: "Descontinuado - mantido apenas para consulta de credenciais antigas.",

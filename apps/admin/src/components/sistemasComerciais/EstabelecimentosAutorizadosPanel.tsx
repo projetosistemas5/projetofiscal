@@ -14,7 +14,7 @@ import { apresentarSituacaoAutorizacao } from "./apresentacao";
 
 interface EstabelecimentosAutorizadosPanelProps {
   sistemaComercialId: string;
-  estabelecimentosDaEmpresa: Estabelecimento[];
+  estabelecimentos: Estabelecimento[];
   autorizacoes: AutorizacaoEstabelecimento[];
   onAtualizado: (autorizacao: AutorizacaoEstabelecimento) => void;
 }
@@ -24,10 +24,15 @@ interface EstabelecimentosAutorizadosPanelProps {
  * atender), independente da situacao cadastral do estabelecimento e de
  * qualquer autorizacao real da SEFAZ. Por isso cada linha mostra as duas
  * situacoes lado a lado, nunca uma so.
+ *
+ * REESTRUTURACAO ARQUITETURAL: nao ha mais "empresa responsavel" - qualquer
+ * estabelecimento cadastrado pode ser autorizado individualmente, inclusive
+ * em grupos diferentes do sistema comercial (a autorizacao e sempre por
+ * estabelecimento, nunca herdada de grupo ou empresa).
  */
 export function EstabelecimentosAutorizadosPanel({
   sistemaComercialId,
-  estabelecimentosDaEmpresa,
+  estabelecimentos,
   autorizacoes,
   onAtualizado,
 }: EstabelecimentosAutorizadosPanelProps) {
@@ -53,15 +58,15 @@ export function EstabelecimentosAutorizadosPanel({
 
   return (
     <Panel titulo="Estabelecimentos autorizados">
-      {estabelecimentosDaEmpresa.length === 0 ? (
+      {estabelecimentos.length === 0 ? (
         <EmptyState
-          titulo="A empresa responsável não possui estabelecimentos"
-          descricao="Cadastre um estabelecimento para esta empresa antes de autorizar o acesso do sistema comercial."
+          titulo="Nenhum estabelecimento cadastrado"
+          descricao="Cadastre um estabelecimento antes de autorizar o acesso do sistema comercial."
           icon={Building2}
         />
       ) : (
         <div className="space-y-2.5">
-          {estabelecimentosDaEmpresa.map((estabelecimento) => {
+          {estabelecimentos.map((estabelecimento) => {
             const autorizacao = porEstabelecimento(estabelecimento.id);
             const estaAutorizado = autorizacao?.situacao === "autorizado";
             const apresentacaoAutorizacao = apresentarSituacaoAutorizacao(autorizacao?.situacao ?? null);

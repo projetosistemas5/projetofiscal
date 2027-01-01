@@ -52,9 +52,12 @@ export function FiltrosOperacionaisBar({
     status: camposVisiveis.status ?? true,
   };
 
-  const estabelecimentosDaEmpresa = filtros.empresaId
-    ? estabelecimentos.filter((e) => e.empresaId === filtros.empresaId)
-    : estabelecimentos;
+  // Nota: Estabelecimento (cadastros) nao tem mais empresaId (reestruturacao
+  // arquitetural pos-Etapa 5) - o filtro por empresa aqui e independente
+  // (campo proprio de DocumentoFiscal/FiltrosOperacionais, ver
+  // src/lib/documentosFiscais/types.ts), entao nao ha mais como estreitar a
+  // lista de estabelecimentos a partir dele; o select mostra todos.
+  const estabelecimentosDaEmpresa = estabelecimentos;
 
   function atualizar(parcial: Partial<FiltrosOperacionais>) {
     onMudar({ ...filtros, ...parcial });

@@ -1,16 +1,54 @@
 import type { Estabelecimento, EstabelecimentoFormValues } from "@/lib/cadastros/types";
 import { lerLista, salvarLista, chaveNuncaGravada } from "@/lib/cadastros/storage";
-import { ESTABELECIMENTOS_SEED } from "@/lib/cadastros/seed";
+import { ESTABELECIMENTOS_SEED, EMPRESAS_SEED } from "@/lib/cadastros/seed";
 import { somenteDigitos } from "@/lib/cadastros/validacaoCnpj";
 
 const CHAVE = "motor-fiscal:admin:estabelecimentos:v1";
+
+/**
+ * Registro persistido no formato ANTERIOR a reestruturacao arquitetural
+ * (tinha empresaId em vez de razaoSocial propria). So existe em
+ * localStorage de navegadores que ja usaram o painel antes desta mudanca.
+ */
+interface EstabelecimentoFormatoAntigo extends Omit<Estabelecimento, "razaoSocial"> {
+  empresaId?: string;
+  razaoSocial?: string;
+}
+
+/**
+ * Migracao local, unica: preenche `razaoSocial` em registros que ainda
+ * estao no formato antigo (com `empresaId`, sem `razaoSocial` propria),
+ * usando a razao social da empresa legada correspondente (EMPRESAS_SEED)
+ * como melhor aproximacao disponivel. Nao ha chamada de rede nem migracao
+ * de banco real envolvida - e so um ajuste do localStorage do navegador.
+ */
+function migrarParaEstabelecimentoIndependente(lista: EstabelecimentoFormatoAntigo[]): {
+  lista: Estabelecimento[];
+  alterou: boolean;
+} {
+  let alterou = false;
+  const migrada = lista.map((item) => {
+    if (typeof item.razaoSocial === "string" && item.razaoSocial.trim() !== "") {
+      const { empresaId: _empresaId, ...resto } = item;
+      return resto as Estabelecimento;
+    }
+    alterou = true;
+    const empresaLegada = EMPRESAS_SEED.find((e) => e.id === item.empresaId);
+    const { empresaId: _empresaId, ...resto } = item;
+    return { ...resto, razaoSocial: empresaLegada?.razaoSocial ?? item.nomeFantasia } as Estabelecimento;
+  });
+  return { lista: migrada, alterou };
+}
 
 function carregar(): Estabelecimento[] {
   if (chaveNuncaGravada(CHAVE)) {
     salvarLista(CHAVE, ESTABELECIMENTOS_SEED);
     return ESTABELECIMENTOS_SEED;
   }
-  return lerLista<Estabelecimento>(CHAVE);
+  const bruta = lerLista<EstabelecimentoFormatoAntigo>(CHAVE);
+  const { lista, alterou } = migrarParaEstabelecimentoIndependente(bruta);
+  if (alterou) salvarLista(CHAVE, lista);
+  return lista;
 }
 
 export class EstabelecimentoNaoEncontradoError extends Error {
@@ -29,14 +67,6 @@ export class CnpjJaCadastradoError extends Error {
 
 export function listarEstabelecimentos(): Estabelecimento[] {
   return carregar();
-}
-
-export function listarEstabelecimentosPorEmpresa(empresaId: string): Estabelecimento[] {
-  return carregar().filter((e) => e.empresaId === empresaId);
-}
-
-export function contarEstabelecimentosPorEmpresa(empresaId: string): number {
-  return listarEstabelecimentosPorEmpresa(empresaId).length;
 }
 
 export function buscarEstabelecimentoPorId(id: string): Estabelecimento | null {

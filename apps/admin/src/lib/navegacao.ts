@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
-  Building2,
   Store,
+  Network,
   Plug,
   Users,
   FileText,
@@ -43,8 +43,8 @@ export const NAVEGACAO: SecaoNavegacao[] = [
   {
     titulo: "Cadastros",
     itens: [
-      { label: "Empresas", href: "/empresas", icon: Building2, implementado: true },
       { label: "Estabelecimentos", href: "/estabelecimentos", icon: Store, implementado: true },
+      { label: "Grupos empresariais", href: "/grupos-empresariais", icon: Network, implementado: true },
       { label: "Sistemas integrados", href: "/sistemas-integrados", icon: Plug, implementado: true },
       { label: "Usuários", href: "/usuarios", icon: Users, implementado: false },
     ],

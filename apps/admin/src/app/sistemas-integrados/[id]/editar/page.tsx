@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import type { Empresa } from "@/lib/cadastros/types";
-import { listarEmpresas } from "@/lib/cadastros/empresasService";
 import type { SistemaComercial } from "@/lib/sistemasComerciais/types";
 import { buscarSistemaComercialPorId } from "@/lib/sistemasComerciais/sistemasComerciaisService";
 import { SistemaComercialForm } from "@/components/sistemasComerciais/SistemaComercialForm";
@@ -15,14 +13,12 @@ export default function EditarSistemaComercialPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [sistema, setSistema] = useState<SistemaComercial | null | undefined>(undefined);
-  const [empresas, setEmpresas] = useState<Empresa[] | null>(null);
 
   useEffect(() => {
     setSistema(buscarSistemaComercialPorId(id));
-    setEmpresas(listarEmpresas());
   }, [id]);
 
-  if (sistema === undefined || empresas === null) {
+  if (sistema === undefined) {
     return <div className="h-40" />;
   }
 
@@ -42,7 +38,6 @@ export default function EditarSistemaComercialPage() {
         <h1 className="text-lg font-semibold text-neutral-900">Editar sistema comercial</h1>
       </div>
       <SistemaComercialForm
-        empresas={empresas}
         sistemaInicial={sistema}
         onSalvo={(sistemaSalvo) => router.push(`/sistemas-integrados/${sistemaSalvo.id}`)}
         onCancelar={() => router.push(`/sistemas-integrados/${id}`)}

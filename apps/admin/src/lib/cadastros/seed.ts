@@ -1,14 +1,10 @@
 import type { Empresa, Estabelecimento } from "@/lib/cadastros/types";
 
 /**
- * Dados FICTICIOS de demonstracao (Etapa 2) - usados so para popular o
- * localStorage na primeira vez que o painel roda neste navegador (ver
- * src/lib/cadastros/storage.ts e os *Service.ts). CNPJs sao matematicamente
- * validos (passam no modulo 11), mas nunca correspondem a empresas reais.
- *
- * Cobertura deliberada: empresa com varios estabelecimentos, empresa com um
- * so, empresa sem nenhum, UFs diferentes (MG/SP/SC/RJ), regimes tributarios
- * diferentes, e um par empresa+estabelecimento inativo.
+ * EMPRESAS_SEED e' dado LEGADO (ver nota em cadastros/types.ts) - nao
+ * alimenta mais nenhum cadastro do usuario. Mantido so para as fixtures de
+ * documentosFiscais (Etapa 5) e para a migracao local de estabelecimentos
+ * salvos no formato anterior a reestruturacao arquitetural.
  */
 export const EMPRESAS_SEED: Empresa[] = [
   {
@@ -95,8 +91,8 @@ export const EMPRESAS_SEED: Empresa[] = [
 export const ESTABELECIMENTOS_SEED: Estabelecimento[] = [
   {
     id: "estab-demo-1",
-    empresaId: "emp-demo-1",
     cnpj: "11222333000181",
+    razaoSocial: "Comércio Fiscal Demonstração Ltda",
     nomeFantasia: "Fiscal Demo MG — Matriz",
     inscricaoEstadual: "0623456789012",
     endereco: {
@@ -113,13 +109,14 @@ export const ESTABELECIMENTOS_SEED: Estabelecimento[] = [
     regimeTributario: "simples_nacional",
     ufEmissao: "MG",
     situacao: "ativo",
+    grupoEmpresarialId: "grupo-demo-1",
     criadoEm: "2025-01-15T09:05:00.000Z",
     atualizadoEm: "2025-01-15T09:05:00.000Z",
   },
   {
     id: "estab-demo-2",
-    empresaId: "emp-demo-1",
     cnpj: "11222333000262",
+    razaoSocial: "Comércio Fiscal Demonstração Ltda",
     nomeFantasia: "Fiscal Demo MG — Filial Contagem",
     inscricaoEstadual: "0623456789099",
     endereco: {
@@ -135,13 +132,14 @@ export const ESTABELECIMENTOS_SEED: Estabelecimento[] = [
     regimeTributario: "regime_normal",
     ufEmissao: "MG",
     situacao: "ativo",
+    grupoEmpresarialId: "grupo-demo-1",
     criadoEm: "2025-04-18T13:20:00.000Z",
     atualizadoEm: "2025-04-18T13:20:00.000Z",
   },
   {
     id: "estab-demo-3",
-    empresaId: "emp-demo-2",
     cnpj: "22333444000181",
+    razaoSocial: "Varejo Exemplo S.A.",
     nomeFantasia: "Varejo Exemplo — Loja Paulista",
     inscricaoEstadual: "123456789110",
     endereco: {
@@ -157,13 +155,14 @@ export const ESTABELECIMENTOS_SEED: Estabelecimento[] = [
     regimeTributario: "simples_nacional_sublimite",
     ufEmissao: "SP",
     situacao: "ativo",
+    grupoEmpresarialId: null,
     criadoEm: "2025-03-02T10:40:00.000Z",
     atualizadoEm: "2025-03-02T10:40:00.000Z",
   },
   {
     id: "estab-demo-4",
-    empresaId: "emp-demo-3",
     cnpj: "33444555000181",
+    razaoSocial: "Serviços Modelo EIRELI",
     nomeFantasia: "Serviços Modelo — Unidade Única",
     inscricaoEstadual: "255123456",
     endereco: {
@@ -179,6 +178,7 @@ export const ESTABELECIMENTOS_SEED: Estabelecimento[] = [
     regimeTributario: "regime_normal",
     ufEmissao: "SC",
     situacao: "inativo",
+    grupoEmpresarialId: null,
     criadoEm: "2025-02-20T14:10:00.000Z",
     atualizadoEm: "2025-11-05T16:45:00.000Z",
   },

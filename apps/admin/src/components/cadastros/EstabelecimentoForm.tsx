@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import type { Empresa, Estabelecimento, EstabelecimentoFormValues } from "@/lib/cadastros/types";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
+import type { Estabelecimento, EstabelecimentoFormValues } from "@/lib/cadastros/types";
 import {
   estabelecimentoSchema,
   normalizarEstabelecimento,
@@ -11,6 +12,10 @@ import { criarEstabelecimento, atualizarEstabelecimento, CnpjJaCadastradoError }
 import { formatarCnpj } from "@/lib/cadastros/validacaoCnpj";
 import { formatarCep } from "@/lib/cadastros/mascaras";
 import { UFS } from "@/lib/cadastros/ufs";
+import type { GrupoEmpresarial } from "@/lib/gruposEmpresariais/types";
+import { listarGrupos } from "@/lib/gruposEmpresariais/gruposEmpresariaisService";
+import { verificarTrocaDeGrupo, sincronizarAposSalvar } from "@/lib/gruposEmpresariais/vinculoEstabelecimentoGrupo";
+import { CriarGrupoModal } from "@/components/gruposEmpresariais/CriarGrupoModal";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -23,11 +28,11 @@ type EstabelecimentoRascunho = Omit<EstabelecimentoFormInput, "endereco" | "ufEm
   ufEmissao: string;
 };
 
-function valoresIniciais(estabelecimento?: Estabelecimento | null, empresaIdPadrao?: string): EstabelecimentoRascunho {
+function valoresIniciais(estabelecimento?: Estabelecimento | null): EstabelecimentoRascunho {
   if (estabelecimento) {
     return {
-      empresaId: estabelecimento.empresaId,
       cnpj: formatarCnpj(estabelecimento.cnpj),
+      razaoSocial: estabelecimento.razaoSocial,
       nomeFantasia: estabelecimento.nomeFantasia,
       inscricaoEstadual: estabelecimento.inscricaoEstadual,
       inscricaoMunicipal: estabelecimento.inscricaoMunicipal ?? "",
@@ -37,11 +42,12 @@ function valoresIniciais(estabelecimento?: Estabelecimento | null, empresaIdPadr
       regimeTributario: estabelecimento.regimeTributario,
       ufEmissao: estabelecimento.ufEmissao,
       situacao: estabelecimento.situacao,
+      grupoEmpresarialId: estabelecimento.grupoEmpresarialId ?? "",
     };
   }
   return {
-    empresaId: empresaIdPadrao ?? "",
     cnpj: "",
+    razaoSocial: "",
     nomeFantasia: "",
     inscricaoEstadual: "",
     inscricaoMunicipal: "",
@@ -51,6 +57,7 @@ function valoresIniciais(estabelecimento?: Estabelecimento | null, empresaIdPadr
     regimeTributario: "simples_nacional",
     ufEmissao: "",
     situacao: "ativo",
+    grupoEmpresarialId: "",
   };
 }
 
@@ -64,31 +71,27 @@ function extrairErros(issues: { path: PropertyKey[]; message: string }[]): Recor
 }
 
 interface EstabelecimentoFormProps {
-  empresas: Empresa[];
   estabelecimentoInicial?: Estabelecimento | null;
-  empresaIdPadrao?: string;
   onSalvo: (estabelecimento: Estabelecimento) => void;
   onCancelar: () => void;
 }
 
-export function EstabelecimentoForm({
-  empresas,
-  estabelecimentoInicial,
-  empresaIdPadrao,
-  onSalvo,
-  onCancelar,
-}: EstabelecimentoFormProps) {
-  const [valores, setValores] = useState<EstabelecimentoRascunho>(() =>
-    valoresIniciais(estabelecimentoInicial, empresaIdPadrao),
-  );
+export function EstabelecimentoForm({ estabelecimentoInicial, onSalvo, onCancelar }: EstabelecimentoFormProps) {
+  const [valores, setValores] = useState<EstabelecimentoRascunho>(() => valoresIniciais(estabelecimentoInicial));
   const [ufEmissaoTocada, setUfEmissaoTocada] = useState(!!estabelecimentoInicial);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(false);
+  const [grupos, setGrupos] = useState<GrupoEmpresarial[]>([]);
+  const [modalGrupoAberto, setModalGrupoAberto] = useState(false);
   const { notificarSucesso, notificarErro } = useToast();
 
-  const empresasOrdenadas = useMemo(
-    () => [...empresas].sort((a, b) => a.razaoSocial.localeCompare(b.razaoSocial, "pt-BR")),
-    [empresas],
+  useEffect(() => {
+    setGrupos(listarGrupos());
+  }, []);
+
+  const gruposOrdenados = useMemo(
+    () => [...grupos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+    [grupos],
   );
 
   function atualizarCampo<K extends keyof EstabelecimentoRascunho>(campo: K, valor: EstabelecimentoRascunho[K]) {
@@ -115,6 +118,21 @@ export function EstabelecimentoForm({
       notificarErro("Revise os campos destacados antes de salvar.");
       return;
     }
+
+    const grupoAnteriorId = estabelecimentoInicial?.grupoEmpresarialId ?? null;
+    const grupoNovoId = resultado.data.grupoEmpresarialId.trim() === "" ? null : resultado.data.grupoEmpresarialId;
+
+    // Bloqueia ANTES de salvar: nunca deixa um grupo sem controladora "por
+    // acidente" (ver vinculoEstabelecimentoGrupo.ts).
+    if (estabelecimentoInicial) {
+      const bloqueio = verificarTrocaDeGrupo(estabelecimentoInicial.id, grupoAnteriorId, grupoNovoId);
+      if (bloqueio) {
+        setErros((atual) => ({ ...atual, grupoEmpresarialId: bloqueio }));
+        notificarErro(bloqueio);
+        return;
+      }
+    }
+
     setErros({});
     setEnviando(true);
     try {
@@ -122,6 +140,7 @@ export function EstabelecimentoForm({
       const estabelecimento = estabelecimentoInicial
         ? atualizarEstabelecimento(estabelecimentoInicial.id, normalizado)
         : criarEstabelecimento(normalizado);
+      sincronizarAposSalvar(estabelecimento.id, grupoAnteriorId, grupoNovoId);
       notificarSucesso(
         estabelecimentoInicial ? "Estabelecimento atualizado com sucesso." : "Estabelecimento cadastrado com sucesso.",
       );
@@ -142,22 +161,6 @@ export function EstabelecimentoForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       <Panel titulo="Identificação">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Empresa vinculada" obrigatorio erro={erros["empresaId"]} className="sm:col-span-2">
-            <Select
-              value={valores.empresaId}
-              onChange={(e) => atualizarCampo("empresaId", e.target.value)}
-              invalido={!!erros["empresaId"]}
-              disabled={!!estabelecimentoInicial}
-            >
-              <option value="">Selecione a empresa</option>
-              {empresasOrdenadas.map((empresa) => (
-                <option key={empresa.id} value={empresa.id}>
-                  {empresa.razaoSocial}
-                  {empresa.situacao === "inativo" ? " (inativa)" : ""}
-                </option>
-              ))}
-            </Select>
-          </FormField>
           <FormField label="CNPJ" obrigatorio erro={erros["cnpj"]}>
             <Input
               value={valores.cnpj}
@@ -165,6 +168,13 @@ export function EstabelecimentoForm({
               invalido={!!erros["cnpj"]}
               placeholder="00.000.000/0000-00"
               inputMode="numeric"
+            />
+          </FormField>
+          <FormField label="Razão social" obrigatorio erro={erros["razaoSocial"]}>
+            <Input
+              value={valores.razaoSocial}
+              onChange={(e) => atualizarCampo("razaoSocial", e.target.value)}
+              invalido={!!erros["razaoSocial"]}
             />
           </FormField>
           <FormField label="Nome fantasia" obrigatorio erro={erros["nomeFantasia"]}>
@@ -186,6 +196,38 @@ export function EstabelecimentoForm({
               value={valores.inscricaoMunicipal}
               onChange={(e) => atualizarCampo("inscricaoMunicipal", e.target.value)}
             />
+          </FormField>
+          <FormField
+            label="Grupo empresarial"
+            hint="Opcional - agrupa estabelecimentos do mesmo grupo econômico, sem efeito em dados fiscais"
+            erro={erros["grupoEmpresarialId"]}
+            className="sm:col-span-2"
+          >
+            <div className="flex items-start gap-2">
+              <div className="flex-1">
+                <Select
+                  value={valores.grupoEmpresarialId}
+                  onChange={(e) => atualizarCampo("grupoEmpresarialId", e.target.value)}
+                  invalido={!!erros["grupoEmpresarialId"]}
+                >
+                  <option value="">Nenhum grupo</option>
+                  {gruposOrdenados.map((grupo) => (
+                    <option key={grupo.id} value={grupo.id}>
+                      {grupo.nome}
+                      {grupo.situacao === "arquivado" ? " (arquivado)" : ""}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <button
+                type="button"
+                title="Criar novo grupo empresarial"
+                onClick={() => setModalGrupoAberto(true)}
+                className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+              >
+                <Plus className="size-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </FormField>
         </div>
       </Panel>
@@ -337,6 +379,15 @@ export function EstabelecimentoForm({
           {estabelecimentoInicial ? "Salvar alterações" : "Cadastrar estabelecimento"}
         </button>
       </div>
+
+      <CriarGrupoModal
+        aberto={modalGrupoAberto}
+        onFechar={() => setModalGrupoAberto(false)}
+        onCriado={(grupo) => {
+          setGrupos((atual) => [...atual, grupo]);
+          atualizarCampo("grupoEmpresarialId", grupo.id);
+        }}
+      />
     </form>
   );
 }

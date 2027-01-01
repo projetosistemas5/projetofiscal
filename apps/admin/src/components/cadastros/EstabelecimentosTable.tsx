@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Eye, Pencil, ArrowUpDown } from "lucide-react";
-import type { Estabelecimento, Empresa } from "@/lib/cadastros/types";
+import type { Estabelecimento } from "@/lib/cadastros/types";
 import { LABEL_AMBIENTE_FISCAL, LABEL_REGIME_TRIBUTARIO } from "@/lib/cadastros/types";
 import { formatarCnpj } from "@/lib/cadastros/validacaoCnpj";
 import { BadgeSituacao } from "@/components/ui/BadgeSituacao";
@@ -13,7 +13,7 @@ interface ColunaOrdenavel {
 const COLUNAS: ColunaOrdenavel[] = [
   { campo: "nomeFantasia", label: "Nome fantasia" },
   { campo: "cnpj", label: "CNPJ" },
-  { campo: "empresa", label: "Empresa vinculada" },
+  { campo: "razaoSocial", label: "Razão social" },
   { campo: "inscricaoEstadual", label: "Inscrição estadual" },
   { campo: "ufEmissao", label: "UF" },
   { campo: "ambiente", label: "Ambiente fiscal" },
@@ -22,17 +22,11 @@ const COLUNAS: ColunaOrdenavel[] = [
 
 interface EstabelecimentosTableProps {
   estabelecimentos: Estabelecimento[];
-  empresaPorId: (empresaId: string) => Empresa | undefined;
   ordenacao: { campo: string; direcao: "asc" | "desc" };
   onOrdenar: (campo: string) => void;
 }
 
-export function EstabelecimentosTable({
-  estabelecimentos,
-  empresaPorId,
-  ordenacao,
-  onOrdenar,
-}: EstabelecimentosTableProps) {
+export function EstabelecimentosTable({ estabelecimentos, ordenacao, onOrdenar }: EstabelecimentosTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -58,22 +52,13 @@ export function EstabelecimentosTable({
         </thead>
         <tbody className="divide-y divide-neutral-100">
           {estabelecimentos.map((estabelecimento) => {
-            const empresa = empresaPorId(estabelecimento.empresaId);
             return (
               <tr key={estabelecimento.id}>
                 <td className="py-2.5 pr-4 font-medium text-neutral-900">{estabelecimento.nomeFantasia}</td>
                 <td className="py-2.5 pr-4 font-mono text-xs text-neutral-600">
                   {formatarCnpj(estabelecimento.cnpj)}
                 </td>
-                <td className="py-2.5 pr-4">
-                  {empresa ? (
-                    <Link href={`/empresas/${empresa.id}`} className="text-brand-700 hover:underline">
-                      {empresa.nomeFantasia}
-                    </Link>
-                  ) : (
-                    <span className="text-neutral-400">—</span>
-                  )}
-                </td>
+                <td className="py-2.5 pr-4 text-neutral-600">{estabelecimento.razaoSocial}</td>
                 <td className="py-2.5 pr-4 text-neutral-600">{estabelecimento.inscricaoEstadual}</td>
                 <td className="py-2.5 pr-4 text-neutral-600">{estabelecimento.ufEmissao}</td>
                 <td className="py-2.5 pr-4 text-neutral-600">

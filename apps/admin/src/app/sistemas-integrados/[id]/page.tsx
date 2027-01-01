@@ -4,9 +4,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Power } from "lucide-react";
-import type { Empresa, Estabelecimento } from "@/lib/cadastros/types";
-import { buscarEmpresaPorId } from "@/lib/cadastros/empresasService";
-import { listarEstabelecimentosPorEmpresa } from "@/lib/cadastros/estabelecimentosService";
+import type { Estabelecimento } from "@/lib/cadastros/types";
+import { listarEstabelecimentos } from "@/lib/cadastros/estabelecimentosService";
 import type { AutorizacaoEstabelecimento, CredencialAcesso, SistemaComercial } from "@/lib/sistemasComerciais/types";
 import {
   ativarSistemaComercial,
@@ -54,8 +53,7 @@ function SistemaComercialDetalheConteudo() {
   const { notificarSucesso, notificarErro } = useToast();
 
   const [sistema, setSistema] = useState<SistemaComercial | null | undefined>(undefined);
-  const [empresa, setEmpresa] = useState<Empresa | null>(null);
-  const [estabelecimentosDaEmpresa, setEstabelecimentosDaEmpresa] = useState<Estabelecimento[]>([]);
+  const [estabelecimentos, setEstabelecimentos] = useState<Estabelecimento[]>([]);
   const [autorizacoes, setAutorizacoes] = useState<AutorizacaoEstabelecimento[]>([]);
   const [credenciais, setCredenciais] = useState<CredencialAcesso[]>([]);
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false);
@@ -64,8 +62,7 @@ function SistemaComercialDetalheConteudo() {
     const encontrado = buscarSistemaComercialPorId(id);
     setSistema(encontrado);
     if (encontrado) {
-      setEmpresa(buscarEmpresaPorId(encontrado.empresaId));
-      setEstabelecimentosDaEmpresa(listarEstabelecimentosPorEmpresa(encontrado.empresaId));
+      setEstabelecimentos(listarEstabelecimentos());
       setAutorizacoes(listarAutorizacoesPorSistema(encontrado.id));
       setCredenciais(listarCredenciaisPorSistema(encontrado.id));
     }
@@ -158,7 +155,6 @@ function SistemaComercialDetalheConteudo() {
           <div className="lg:col-span-1">
             <ResumoSistemaComercial
               sistema={sistema}
-              empresa={empresa}
               quantidadeEstabelecimentosAutorizados={quantidadeEstabelecimentosAutorizados}
               credenciais={credenciais}
             />
@@ -181,7 +177,7 @@ function SistemaComercialDetalheConteudo() {
       {aba === "estabelecimentos" ? (
         <EstabelecimentosAutorizadosPanel
           sistemaComercialId={sistema.id}
-          estabelecimentosDaEmpresa={estabelecimentosDaEmpresa}
+          estabelecimentos={estabelecimentos}
           autorizacoes={autorizacoes}
           onAtualizado={(autorizacao) =>
             setAutorizacoes((atual) => [...atual.filter((a) => a.estabelecimentoId !== autorizacao.estabelecimentoId), autorizacao])

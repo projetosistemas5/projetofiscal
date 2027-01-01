@@ -18,21 +18,26 @@
  * introduzido aqui no painel, a frente do backend, exatamente como o pedido
  * desta etapa antecipa ("sem assumir que o schema de simulacao ja e o
  * contrato definitivo de producao").
+ *
+ * REESTRUTURACAO ARQUITETURAL (pos-Etapa 5): nao existe mais "empresa
+ * responsavel" - um sistema comercial e autorizado diretamente por
+ * ESTABELECIMENTO (ver AutorizacaoEstabelecimento abaixo), que e o portao de
+ * autorizacao real. As permissoes do sistema (`permissoes`) agora usam o
+ * catalogo CANONICO de operacoes protegidas (src/lib/permissoes/operacoes.ts),
+ * compartilhado com as permissoes de grupo empresarial - antes havia um enum
+ * `PermissaoSistema` paralelo e com nomes ligeiramente diferentes, risco de
+ * divergencia que a reestruturacao pediu para eliminar.
  */
 import type { AmbienteFiscalConfig, SituacaoCadastro } from "@/lib/cadastros/types";
+import type { OperacaoProtegida } from "@/lib/permissoes/operacoes";
 
 /** Ambiente em que o SISTEMA (como um todo) esta autorizado a operar - mais amplo que o ambiente de uma credencial individual. */
 export type AmbientePermitidoSistema = "homologacao" | "producao" | "ambos";
 
 export type SituacaoIntegracaoApi = "pendente" | "ativa" | "inativa";
 
-export type PermissaoSistema =
-  | "emitir_nfce"
-  | "consultar_documentos"
-  | "consultar_situacao_documentos"
-  | "solicitar_cancelamento"
-  | "consultar_eventos"
-  | "consultar_estabelecimentos_autorizados";
+/** Alias do catalogo canonico (src/lib/permissoes/operacoes.ts) - so operacoes com aplicavelASistemaComercial=true fazem sentido aqui. */
+export type PermissaoSistema = OperacaoProtegida;
 
 export interface SistemaComercial {
   id: string;
@@ -40,7 +45,6 @@ export interface SistemaComercial {
   /** Identificador interno unico (slug) - nunca duplicado entre sistemas. */
   identificadorInterno: string;
   descricao?: string;
-  empresaId: string;
   situacao: SituacaoCadastro;
   ambientePermitido: AmbientePermitidoSistema;
   observacoes?: string;
@@ -113,15 +117,6 @@ export const LABEL_SITUACAO_INTEGRACAO_API: Record<SituacaoIntegracaoApi, string
   pendente: "Pendente de integração",
   ativa: "Ativa",
   inativa: "Inativa",
-};
-
-export const LABEL_PERMISSAO_SISTEMA: Record<PermissaoSistema, string> = {
-  emitir_nfce: "Emitir NFC-e",
-  consultar_documentos: "Consultar documentos",
-  consultar_situacao_documentos: "Consultar situação de documentos",
-  solicitar_cancelamento: "Solicitar cancelamento",
-  consultar_eventos: "Consultar eventos",
-  consultar_estabelecimentos_autorizados: "Consultar estabelecimentos autorizados",
 };
 
 export const LABEL_SITUACAO_AUTORIZACAO: Record<SituacaoAutorizacao, string> = {

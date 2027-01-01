@@ -4,9 +4,10 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Power } from "lucide-react";
-import type { Empresa, Estabelecimento } from "@/lib/cadastros/types";
+import type { Estabelecimento } from "@/lib/cadastros/types";
 import { buscarEstabelecimentoPorId, ativarEstabelecimento, inativarEstabelecimento } from "@/lib/cadastros/estabelecimentosService";
-import { buscarEmpresaPorId } from "@/lib/cadastros/empresasService";
+import type { GrupoEmpresarial } from "@/lib/gruposEmpresariais/types";
+import { buscarGrupoPorId } from "@/lib/gruposEmpresariais/gruposEmpresariaisService";
 import { formatarCnpj } from "@/lib/cadastros/validacaoCnpj";
 import { formatarCep } from "@/lib/cadastros/mascaras";
 import { nomeDaUf } from "@/lib/cadastros/ufs";
@@ -36,13 +37,15 @@ function EstabelecimentoDetalheConteudo() {
   const { notificarSucesso, notificarErro } = useToast();
 
   const [estabelecimento, setEstabelecimento] = useState<Estabelecimento | null | undefined>(undefined);
-  const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [grupo, setGrupo] = useState<GrupoEmpresarial | null>(null);
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false);
 
   useEffect(() => {
     const encontrado = buscarEstabelecimentoPorId(id);
     setEstabelecimento(encontrado);
-    if (encontrado) setEmpresa(buscarEmpresaPorId(encontrado.empresaId));
+    if (encontrado) {
+      setGrupo(encontrado.grupoEmpresarialId ? buscarGrupoPorId(encontrado.grupoEmpresarialId) : null);
+    }
   }, [id]);
 
   if (estabelecimento === undefined) {
@@ -89,14 +92,18 @@ function EstabelecimentoDetalheConteudo() {
               <h1 className="text-lg font-semibold text-neutral-900">{estabelecimento.nomeFantasia}</h1>
               <BadgeSituacao situacao={estabelecimento.situacao} />
             </div>
-            {empresa ? (
-              <p className="text-sm text-neutral-500">
-                Vinculado a{" "}
-                <Link href={`/empresas/${empresa.id}`} className="text-brand-700 hover:underline">
-                  {empresa.razaoSocial}
-                </Link>
-              </p>
-            ) : null}
+            <p className="text-sm text-neutral-500">
+              {estabelecimento.razaoSocial}
+              {grupo ? (
+                <>
+                  {" "}
+                  · Grupo:{" "}
+                  <Link href={`/grupos-empresariais/${grupo.id}`} className="text-brand-700 hover:underline">
+                    {grupo.nome}
+                  </Link>
+                </>
+              ) : null}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -144,6 +151,7 @@ function EstabelecimentoDetalheConteudo() {
           <Panel titulo="Identificação">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Campo label="CNPJ" valor={formatarCnpj(estabelecimento.cnpj)} />
+              <Campo label="Razão social" valor={estabelecimento.razaoSocial} />
               <Campo label="Nome fantasia" valor={estabelecimento.nomeFantasia} />
               <Campo label="Inscrição estadual" valor={estabelecimento.inscricaoEstadual} />
               <Campo label="Inscrição municipal" valor={estabelecimento.inscricaoMunicipal ?? ""} />
