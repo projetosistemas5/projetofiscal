@@ -5,10 +5,15 @@
  * do outro (evita import circular entre servidor.ts <-> rotasV1.ts).
  */
 import type { ServerResponse } from "node:http";
-import { AMBIENTE_PERMITIDO } from "../ambiente.js";
+import { AMBIENTE_SIMULACAO } from "../ambiente.js";
 
-export function enviarJson(res: ServerResponse, status: number, corpo: unknown): void {
-  const texto = JSON.stringify({ ambiente: AMBIENTE_PERMITIDO, ...toObjeto(corpo) });
+export function enviarJson(
+  res: ServerResponse,
+  status: number,
+  corpo: unknown,
+  ambiente: string = AMBIENTE_SIMULACAO,
+): void {
+  const texto = JSON.stringify({ ambiente, ...toObjeto(corpo) });
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(texto);
 }

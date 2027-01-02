@@ -40,11 +40,8 @@ import {
   consultarSolicitacaoPorId,
   buscarXmlPorChave,
 } from "../servicos/consultaApiV1.js";
-
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function idValido(v: unknown): v is string {
-  return typeof v === "string" && RE_UUID.test(v);
-}
+import { idValido, lerCorpoJsonComLimite, CORPO_GRANDE_DEMAIS } from "./apoioHttpV1.js";
+import { criarLimitador } from "./limitadorRequisicoes.js";
 
 const MOTIVO_AUTENTICACAO_HTTP: Record<MotivoFalhaAutenticacao, string> = {
   cabecalho_ausente: "Cabeçalho Authorization ausente - use 'Authorization: Bearer <API Key>'.",
@@ -53,31 +50,6 @@ const MOTIVO_AUTENTICACAO_HTTP: Record<MotivoFalhaAutenticacao, string> = {
   chave_revogada: "Esta API Key foi revogada.",
   sistema_inativo: "O sistema comercial desta API Key está inativo.",
 };
-
-/**
- * Limite basico de tamanho de payload (secao 9 do pedido) - 256 KiB e
- * generoso para o payload fiscal de uma NFC-e simulada (poucos itens), mas
- * barra envios anomalos antes de chegarem ao parse JSON/Zod.
- */
-const LIMITE_BODY_BYTES = 256 * 1024;
-
-const CORPO_GRANDE_DEMAIS = Symbol("corpo-grande-demais");
-
-async function lerCorpoJsonV1(req: IncomingMessage): Promise<unknown | typeof CORPO_GRANDE_DEMAIS> {
-  const pedacos: Buffer[] = [];
-  let total = 0;
-  for await (const pedaco of req) {
-    total += (pedaco as Buffer).length;
-    if (total > LIMITE_BODY_BYTES) {
-      return CORPO_GRANDE_DEMAIS;
-    }
-    pedacos.push(pedaco as Buffer);
-  }
-  if (pedacos.length === 0) return {};
-  const texto = Buffer.concat(pedacos).toString("utf-8");
-  if (texto.trim().length === 0) return {};
-  return JSON.parse(texto);
-}
 
 /**
  * Limitacao basica de requisicoes (secao 9) - janela fixa em memoria de
@@ -91,21 +63,7 @@ async function lerCorpoJsonV1(req: IncomingMessage): Promise<unknown | typeof CO
  * precisaria de um armazenamento compartilhado (ex.: Redis) antes de rodar
  * com mais de uma instancia em producao.
  */
-const janelasPorChave = new Map<string, { contagem: number; inicioJanelaMs: number }>();
-
-function dentroDoLimite(chave: string, limite: number, janelaMs: number): boolean {
-  const agora = Date.now();
-  const janela = janelasPorChave.get(chave);
-  if (!janela || agora - janela.inicioJanelaMs >= janelaMs) {
-    janelasPorChave.set(chave, { contagem: 1, inicioJanelaMs: agora });
-    return true;
-  }
-  if (janela.contagem >= limite) {
-    return false;
-  }
-  janela.contagem += 1;
-  return true;
-}
+const limitador = criarLimitador();
 
 const LIMITE_POR_IP = 60;
 const LIMITE_POR_API_KEY = 120;
@@ -119,7 +77,7 @@ const JANELA_MS = 60_000;
  * de requisicoes.
  */
 export function _resetLimitadorParaTestes(): void {
-  janelasPorChave.clear();
+  limitador.resetar();
 }
 
 /**
@@ -139,7 +97,7 @@ export async function rotearV1(
   _url: URL,
 ): Promise<boolean> {
   const ip = req.socket.remoteAddress ?? "desconhecido";
-  if (!dentroDoLimite(`ip:${ip}`, LIMITE_POR_IP, JANELA_MS)) {
+  if (!limitador.permitir(`ip:${ip}`, LIMITE_POR_IP, JANELA_MS)) {
     enviarRespostaV1(res, 429, { erro: "Muitas requisições - tente novamente em instantes." });
     return true;
   }
@@ -151,7 +109,7 @@ export async function rotearV1(
   }
   const { sistemaComercialId } = autenticacao.identidade;
 
-  if (!dentroDoLimite(`sc:${sistemaComercialId}`, LIMITE_POR_API_KEY, JANELA_MS)) {
+  if (!limitador.permitir(`sc:${sistemaComercialId}`, LIMITE_POR_API_KEY, JANELA_MS)) {
     enviarRespostaV1(res, 429, { erro: "Muitas requisições para este sistema comercial - tente novamente em instantes." });
     return true;
   }
@@ -196,7 +154,7 @@ export async function rotearV1(
 
   // POST /v1/emissoes
   if (metodo === "POST" && partes.length === 2 && partes[1] === "emissoes") {
-    const corpoBruto = await lerCorpoJsonV1(req);
+    const corpoBruto = await lerCorpoJsonComLimite(req);
     if (corpoBruto === CORPO_GRANDE_DEMAIS) {
       enviarRespostaV1(res, 400, { erro: "Corpo da requisição excede o tamanho máximo permitido." });
       return true;
@@ -334,7 +292,7 @@ export async function rotearV1(
       enviarRespostaV1(res, decisao.status, { erro: decisao.erro });
       return true;
     }
-    const corpoBruto = await lerCorpoJsonV1(req);
+    const corpoBruto = await lerCorpoJsonComLimite(req);
     if (corpoBruto === CORPO_GRANDE_DEMAIS) {
       enviarRespostaV1(res, 400, { erro: "Corpo da requisição excede o tamanho máximo permitido." });
       return true;
