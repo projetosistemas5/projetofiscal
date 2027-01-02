@@ -39,6 +39,13 @@ export const OPERACOES_PROTEGIDAS = [
   "gerenciar_certificados",
   "gerenciar_csc",
   "gerenciar_series_numeracao",
+  // Portal de configuracao fiscal por link seguro (Etapa 4.2) - ao contrario das
+  // quatro operacoes de configuracao acima (sempre administrativas, nunca
+  // delegaveis), estas duas SAO aplicaveis a sistema comercial: e o proprio
+  // sistema comercial do cliente que solicita/cancela a sessao de configuracao
+  // em nome do estabelecimento, nunca o painel administrativo.
+  "solicitar_configuracao_fiscal",
+  "gerenciar_sessao_configuracao_fiscal",
   // Administracao - gestao do proprio grupo empresarial (painel).
   "visualizar_estabelecimentos_grupo",
   "administrar_integrantes_grupo",
@@ -110,6 +117,16 @@ export const DEFINICAO_OPERACOES: Record<OperacaoProtegida, DefinicaoOperacao> =
     categoria: "configuracoes",
     label: "Gerenciar séries e numeração",
     aplicavelASistemaComercial: false,
+  },
+  solicitar_configuracao_fiscal: {
+    categoria: "configuracoes",
+    label: "Solicitar sessão de configuração fiscal",
+    aplicavelASistemaComercial: true,
+  },
+  gerenciar_sessao_configuracao_fiscal: {
+    categoria: "configuracoes",
+    label: "Cancelar sessão de configuração fiscal",
+    aplicavelASistemaComercial: true,
   },
   visualizar_estabelecimentos_grupo: {
     categoria: "administracao",
