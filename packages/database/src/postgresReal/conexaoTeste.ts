@@ -16,6 +16,7 @@
 import { Pool } from "pg";
 import type { PgLike } from "../simulacao/db.js";
 import { SCHEMA_SIMULACAO_SQL } from "../simulacao/schema.js";
+import { TABELAS_CONHECIDAS_PARA_LIMPEZA } from "./migrationsReais.js";
 
 const HOSTS_PERMITIDOS = new Set(["localhost", "127.0.0.1"]);
 const BANCO_DE_TESTE_PERMITIDO = "motor_fiscal_testes";
@@ -96,15 +97,15 @@ export async function prepararSchemaReal(pool: PgLike, connectionString: string)
  * usada entre testes para garantir estado limpo. Revalida o destino antes de
  * qualquer operacao destrutiva, mesmo que o pool ja tenha sido validado na
  * criacao.
+ *
+ * A lista de tabelas removidas e a UNIAO com as das migrations reais (Etapa 3,
+ * ver migrationsReais.ts) - apps/fiscal-api/src/testeIntegracaoPg/ roda arquivos de teste
+ * dos dois tipos (schema simulado e migrations reais) contra o MESMO banco fisico de teste,
+ * entao cada limpeza precisa saber remover as tabelas do OUTRO tipo tambem (DROP TABLE IF
+ * EXISTS torna isso seguro mesmo quando a tabela nao existe no schema atual).
  */
 export async function limparBancoDeTeste(pool: PgLike, connectionString: string): Promise<void> {
   validarDestinoDeTeste(connectionString);
-  await pool.query(`
-    DROP TABLE IF EXISTS
-      fila_processamento, protocolos_transmissao, eventos_fiscais,
-      itens_documento, documentos_fiscais, solicitacoes_emissao,
-      numeracao_controle, series, sistemas_comerciais, produtos_fiscais,
-      estabelecimentos, empresas
-    CASCADE;
-  `);
+  await pool.query(`DROP TABLE IF EXISTS ${TABELAS_CONHECIDAS_PARA_LIMPEZA.join(", ")} CASCADE;`);
+  await pool.query(`DROP SCHEMA IF EXISTS auth CASCADE;`);
 }

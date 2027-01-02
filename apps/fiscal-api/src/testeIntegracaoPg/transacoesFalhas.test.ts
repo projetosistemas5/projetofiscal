@@ -58,8 +58,8 @@ test("E - erro no meio da transacao (segunda instrucao viola CHECK): a transacao
       );
       await assert.rejects(
         client.query(
-          `INSERT INTO estabelecimentos (empresa_id, cnpj, inscricao_estadual, uf, codigo_ibge_municipio, endereco, ambiente_padrao)
-           VALUES ((SELECT id FROM empresas WHERE cnpj_raiz = '55555555'), '55555555000100', '123', 'MG', '3106200', '{}'::jsonb, 'ambiente_invalido')`,
+          `INSERT INTO estabelecimentos (empresa_id, cnpj, razao_social, inscricao_estadual, uf, codigo_ibge_municipio, endereco, ambiente_padrao)
+           VALUES ((SELECT id FROM empresas WHERE cnpj_raiz = '55555555'), '55555555000100', 'E - ERRO MEIO ESTABELECIMENTO LTDA', '123', 'MG', '3106200', '{}'::jsonb, 'ambiente_invalido')`,
         ),
         /violates check constraint/i,
       );
