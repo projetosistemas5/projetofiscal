@@ -16,18 +16,17 @@
  *   com entropia alta guardados como hash (mesmo padrao usado por GitHub,
  *   Stripe etc. para tokens de API).
  */
-import { randomBytes, createHash } from "node:crypto";
 import type { PgLike } from "@motor-fiscal/database";
+import { gerarSegredoSeguro, hashSegredo } from "./segredosSeguros.js";
 
 const PREFIXO_CHAVE = "mf_v1_";
-const BYTES_ENTROPIA = 32; // 256 bits
 
 export function gerarApiKey(): string {
-  return PREFIXO_CHAVE + randomBytes(BYTES_ENTROPIA).toString("base64url");
+  return gerarSegredoSeguro(PREFIXO_CHAVE);
 }
 
 export function hashApiKey(chave: string): string {
-  return createHash("sha256").update(chave, "utf-8").digest("hex");
+  return hashSegredo(chave);
 }
 
 export interface ApiKeyCriada {
